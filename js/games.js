@@ -32,6 +32,7 @@ const GAMES = {
     hill(H * .73, 13, '#14d3a4', 2.6); hill(H * .78, 9, near, .3);
 
     const barY = api.box.querySelector('.bar').getBoundingClientRect().bottom + 6, LEN = 60, items = [], texts = [];
+    const snow = Array.from({ length: 95 }, (_, i) => { const z = i < 50 ? 0 : i < 86 ? 1 : 2; return { x: Math.random() * W, y: Math.random() * (H + 40), z, v: [34, 58, 96][z] * (.8 + Math.random() * .4), r: [1.6, 2.8, 6][z] * (.8 + Math.random() * .5), ph: Math.random() * TAU }; }); // sníh padá za dárky, ať se s nimi neplete
     let deck = [], x = W / 2, goal = x, lean = 0, squash = 0, clock = 0, t = 0, next = .5, score = 0, lastX = W / 2, present = null, ended = false;
     const aim = e => { goal = Math.max(60 * k, Math.min(W - 60 * k, e.clientX)); };
     c.style.touchAction = 'none'; c.onpointerdown = aim; c.onpointermove = aim;
@@ -69,6 +70,7 @@ const GAMES = {
     };
     const draw = dt => {
       g.globalAlpha = 1; g.drawImage(bg, 0, 0, W, H);
+      for (const f of snow) { f.y += f.v * dt; if (f.y > H + 20) { f.y = -20; f.x = Math.random() * W; } f.ph += dt * (.7 + f.z * .3); g.globalAlpha = [.7, .85, .4][f.z]; drawFlake(g, f.x + Math.sin(f.ph) * (8 + f.z * 8), f.y, f.r); } g.globalAlpha = 1;
       const img = (im, x, y, a, sx = 1, sy = 1, ax = 36, ay = 46, s = gi) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(sx, sy); g.drawImage(im, -ax * s, -ay * s, im.width / 3, im.height / 3); g.restore(); };
       if (t < LEN) { g.lineCap = 'round'; g.lineWidth = 7; for (const [col, f] of [['#01301b', 1], ['#f4b02b', 1 - t / LEN]]) { g.strokeStyle = col; g.beginPath(); g.moveTo(20, barY); g.lineTo(20 + (W - 40) * f, barY); g.stroke(); } }
       const fall = o => { g.globalAlpha = o.gone ? Math.max(0, 1 - o.gone * 2) : 1; img(o.img, o.x, o.y, o.gone ? 0 : Math.sin(o.a + t * 2.4) * .28); g.globalAlpha = 1; };
