@@ -46,7 +46,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 
 /* obrazovka přes celý displej: úvod, hra, výhra */
 #screen { width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; overflow: hidden; color: var(--cream); background: var(--grain), var(--red); }
-#screen.green { background: var(--grain), var(--green); }
+#screen.green { background: radial-gradient(130% 85% at 50% 42%, #075f33, var(--green) 55%, #033f20); } /* ve hrách hladký papír, tečky jsou jen na stromku a v menu */
 #screen::backdrop { background: none; }
 :is(html, body):has(#screen[open]) { background: var(--red); } :is(html, body):has(#screen.green[open]) { background: var(--green); } /* pruh pod stránkou v iOS má barvu obrazovky */
 #screen > div { position: absolute; inset: 0; }

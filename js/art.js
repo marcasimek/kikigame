@@ -12,7 +12,6 @@ let seed = 24; // stálé semínko: kresba vypadá pokaždé stejně
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const R = (a, b) => a + rnd() * (b - a);
 let u, ox, oy, dpr;
-const SOFT = TEST; // měkké přechody místo teček, zatím jen v testovací verzi
 
 /* ---------- vánoční číslice: jeden tah šikmým perem ---------- */
 const DIGIT = {
@@ -55,13 +54,6 @@ function paintTree() {
   const L = -ox / u, T = -oy / u, W = innerWidth / u, H = innerHeight / u;
   seed = 24;
   const grain = (n, color, prob, size = [.5, 1.15]) => {
-    if (SOFT) { // hustota teček se spočítá v hrubé mřížce a roztáhne se, takže vznikne plynulý přechod; navrch jen náznak zrna
-      const q = 7, w = Math.ceil(W / q) + 1, h = Math.ceil(H / q) + 1, m = document.createElement('canvas'), mg = m.getContext('2d'), d = mg.createImageData(w, h), c3 = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)), full = Math.min(1, n * .72 / (W * H)) * 1.15; m.width = w; m.height = h;
-      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { d.data[i] = c3[0]; d.data[i + 1] = c3[1]; d.data[i + 2] = c3[2]; d.data[i + 3] = 255 * clamp(full * clamp(prob(L + (x - .5) * q, T + (y - .5) * q))); }
-      mg.putImageData(d, 0, 0); g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(m, L - q, T - q, w * q, h * q); g.globalAlpha = .22; g.fillStyle = color;
-      for (let i = 0; i < n * .5; i++) { const x = L + rnd() * W, y = T + rnd() * H, s = R(.4, .8); if (rnd() < prob(x, y)) g.fillRect(x, y, s, s); }
-      g.restore(); return;
-    }
     g.fillStyle = color;
     for (let i = 0; i < n; i++) {
       const x = L + rnd() * W, y = T + rnd() * H, s = R(size[0], size[1]);
@@ -74,9 +66,8 @@ function paintTree() {
   grain(N, '#012c18', (x, y) => .08 + .75 * clamp((y - 180) / 420));
   grain(N * .3, '#0c7a3e', (x, y) => .5 * clamp(1 - Math.hypot(x - 200, y - 124) / 330));
   // Zlatý prach kolem hvězdy
-  if (SOFT) { const f = g.createRadialGradient(200, 124, 20, 200, 124, 160); f.addColorStop(0, '#e0a020b0'); f.addColorStop(.45, '#c98f1c55'); f.addColorStop(1, '#c98f1c00'); g.fillStyle = f; g.fillRect(30, -40, 340, 330); }
   g.fillStyle = '#d99a1c';
-  for (let i = 0; i < (SOFT ? 1100 : 5200); i++) {
+  for (let i = 0; i < 5200; i++) {
     const a = rnd() * TAU, d = 34 + Math.pow(rnd(), 1.7) * 128, s = R(.5, 1.5);
     g.globalAlpha = clamp(1.15 - d / 165); g.fillRect(200 + Math.cos(a) * d, 124 + Math.sin(a) * d, s, s);
   }
@@ -119,10 +110,6 @@ function ball(g, r, [base, shade, light], n, numColor) {
   for (const [col, x, w] of cap) { g.fillStyle = col; g.fillRect(x * r, -r * 1.22, w * r + .2, r * .27); }
   g.save(); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.clip();
   g.fillStyle = base; g.fillRect(-r, -r, 2 * r, 2 * r);
-  if (SOFT) { // totéž světlo a stín plynule
-    const f = g.createRadialGradient(-r * .38, -r * .42, 0, -r * .38, -r * .42, r * 1.62), hex = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
-    f.addColorStop(0, hex(light, .62)); f.addColorStop(.34, hex(light, 0)); f.addColorStop(.341, hex(shade, 0)); for (const d of [.45, .55, .7, .85, 1]) f.addColorStop(d, hex(shade, Math.min(.92, Math.pow(clamp((d * 1.62 - .68) / .8), 1.3)))); g.fillStyle = f; g.fillRect(-r, -r, 2 * r, 2 * r); g.globalAlpha *= .2;
-  }
   // Tečkovaný stín vpravo dole a světlo vlevo nahoře
   for (let i = 0; i < 5200; i++) {
     const x = R(-1, 1), y = R(-1, 1), d = Math.hypot(x + .38, y + .42), q = rnd(), s = R(.45, 1);
@@ -320,10 +307,11 @@ function coal(g) {
 }
 
 /* ---------- cukroví (jednotky ±24) ---------- */
-const grain = (g, path, r, shade, light, n = 1500) => { // tečkovaný stín vpravo dole a světlo vlevo nahoře
-  g.save(); g.clip(path);
-  for (let i = 0; i < n; i++) { const x = R(-1, 1), y = R(-1, 1), d = Math.hypot(x + .4, y + .45), q = rnd(); if (q < Math.pow(clamp((d - .6) / .8), 1.3)) g.fillStyle = shade; else if (q < .5 * clamp(1 - d / .6)) g.fillStyle = light; else continue; g.fillRect(x * r, y * r, .8, .8); }
-  g.restore();
+const fade = (col, a) => (col.length < 7 ? col.replace(/#(.)(.)(.)/, '#$1$1$2$2$3$3') : col) + Math.round(clamp(a) * 255).toString(16).padStart(2, '0');
+const grain = (g, path, r, shade, light) => { // měkký stín vpravo dole a světlo vlevo nahoře
+  const f = g.createRadialGradient(-r * .4, -r * .45, 0, -r * .4, -r * .45, r * 1.8);
+  f.addColorStop(0, fade(light, .5)); f.addColorStop(.33, fade(light, 0)); f.addColorStop(.331, fade(shade, 0)); for (const d of [.42, .52, .64, .78, 1]) f.addColorStop(d, fade(shade, .8 * Math.pow(clamp((d * 1.8 - .6) / .9), 1.3)));
+  g.save(); g.clip(path); g.fillStyle = f; g.fillRect(-r * 1.6, -r * 1.6, r * 3.2, r * 3.2); g.restore();
 };
 const petals = (n, r, q) => { let d = ''; for (let i = 0; i <= n * 8; i++) { const a = i / (n * 8) * TAU, z = r + q * Math.cos(a * n); d += `${i ? 'L' : 'M'}${(Math.sin(a) * z).toFixed(2)} ${(-Math.cos(a) * z).toFixed(2)}`; } return new Path2D(d + 'Z'); };
 const SWEETS = [
@@ -391,10 +379,7 @@ function rocket(g, k, n) {
   else if (k === 1) for (const [x, y] of [[25, 72], [36, 78], [47, 72], [25, 84], [47, 84]]) { g.beginPath(); g.arc(x, y, 2.6, 0, TAU); g.fill(); } // puntíky
   else { g.beginPath(); g.moveTo(17, 74); for (let i = 0; i <= 6; i++) g.lineTo(19 + i * 5.7, i % 2 ? 68 : 76); g.lineTo(55, 82); for (let i = 6; i >= 0; i--) g.lineTo(19 + i * 5.7, i % 2 ? 75 : 83); g.fill(); } // cikcak
   f('M36 0C47 13 51 21 52 27Q36 34 20 27C21 21 25 13 36 0Z', trim); // špička
-  for (let i = 0; i < 5200; i++) { // tečkovaný stín vpravo a světlo vlevo jako na baňkách
-    const x = rnd(), y = rnd(), q = rnd(); if (q < Math.pow(clamp((x - .42) / .62), 1.5)) g.fillStyle = shade; else if (q < .42 * clamp(1 - Math.abs(x - .16) / .16)) g.fillStyle = light; else continue;
-    g.fillRect(19 + x * 34, y * 90, .75, .75);
-  }
+  const m = g.createLinearGradient(19, 0, 53, 0); m.addColorStop(0, fade(light, .1)); m.addColorStop(.16, fade(light, .5)); m.addColorStop(.36, fade(light, 0)); m.addColorStop(.361, fade(shade, 0)); m.addColorStop(.6, fade(shade, .16)); m.addColorStop(.8, fade(shade, .45)); m.addColorStop(1, fade(shade, .8)); g.fillStyle = m; g.fillRect(0, 0, 72, 92); // měkký stín vpravo a světlo vlevo
   g.restore();
   f('M17 86H55V93H17Z', '#f4b02b'); f('M17 86H27V93H17Z', '#ffe9a0'); f('M44 86H55V93H44Z', '#a65f0b'); // zlatá obruč
   g.fillStyle = '#a65f0b'; g.beginPath(); g.arc(36.8, 50.8, 17.6, 0, TAU); g.fill(); g.fillStyle = '#ffd36a'; g.beginPath(); g.arc(36, 50, 17.2, 0, TAU); g.fill(); g.fillStyle = '#fffaf0'; g.beginPath(); g.arc(36, 50, 14.8, 0, TAU); g.fill();
@@ -403,14 +388,12 @@ function rocket(g, k, n) {
 function nightSky(c) { // hvězdy, měsíc a zasněžená krajina pod ohňostrojem
   const W = innerWidth, H = innerHeight, b = document.createElement('canvas'), g = b.getContext('2d'); b.width = c.width; b.height = c.height; g.scale(c.width / W, c.width / W);
   const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#04122b'); sky.addColorStop(.6, '#0b3350'); sky.addColorStop(1, '#0f5a55'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 7000; i++) { g.fillStyle = '#010a18'; g.globalAlpha = Math.random() * .5; g.fillRect(Math.random() * W, Math.random() * H, 1.2, 1.2); }
   for (let i = 0; i < 110; i++) { g.fillStyle = Math.random() < .3 ? '#ffe08a' : '#fff'; g.globalAlpha = .35 + Math.random() * .6; g.beginPath(); g.arc(Math.random() * W, Math.random() * H * .8, .5 + Math.random() * 1.1, 0, TAU); g.fill(); }
   g.globalAlpha = 1;
   const hill = (y, a, col, ph) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W + 6; x += 6) g.lineTo(x, y + Math.sin(x / 74 + ph) * a); g.lineTo(W, H); g.fill(); };
   hill(H * .86, 12, '#0a4a4a', 1);
   for (let i = 0; i < 9; i++) { const x = (i + .3 + Math.random() * .4) * W / 9, s = 20 + Math.random() * 20, y = H * .9; g.fillStyle = '#032a2c'; g.beginPath(); g.moveTo(x, y - s * 1.7); g.lineTo(x + s * .55, y + 14); g.lineTo(x - s * .55, y + 14); g.fill(); }
-  hill(H * .905, 9, '#2f9d93', 2.6); hill(H * .935, 7, '#e9eee0', .3);
-  for (let i = 0; i < 2600; i++) { const y = H * .925 + Math.random() * H * .075; g.fillStyle = Math.random() < .5 ? '#2f9d93' : '#b9cfc6'; g.globalAlpha = .7 * (1 - (y - H * .925) / (H * .075)); g.fillRect(Math.random() * W, y, 1.3, 1.3); }
+  hill(H * .905, 9, '#2f9d93', 2.6); const near = g.createLinearGradient(0, H * .925, 0, H); near.addColorStop(0, '#a9d3c7'); near.addColorStop(.55, '#e9eee0'); hill(H * .935, 7, near, .3);
   return b;
 }
 
