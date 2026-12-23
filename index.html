@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#04522a">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vánoce">
+<title>Vánoce pro Kiku</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="icon" href="icons/192.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="tree"></canvas>
+<main id="stage" aria-label="Vánoční stromek s očíslovanými baňkami"></main>
+<canvas id="dust"></canvas>
+<div id="hint" role="status"></div>
+<dialog id="screen"></dialog>
+<form id="lock" class="intro" hidden autocomplete="off"><h1>Vánoce pro Kiku</h1><label for="heslo">Zadej heslo</label><input id="heslo" type="text" maxlength="40" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"><p role="alert"></p><button class="big">Otevřít</button></form>
+<script src="js/lock.js"></script>
+</body>
+</html>

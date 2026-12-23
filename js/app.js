@@ -1,0 +1,172 @@
+// Stromek, úvod ke hře, výhra a ukládání.
+
+const store = (() => { // localStorage nemusí být v náhledu dostupné
+  let mem = {};
+  try { mem = JSON.parse(localStorage.getItem('kika-vanoce') || '{}'); } catch {}
+  return { all: mem, save() { try { localStorage.setItem('kika-vanoce', JSON.stringify(mem)); } catch {} } };
+})();
+
+const opensAt = i => new Date(YEAR, 11, 24 + i);
+const isOpen = i => TEST || new Date() >= opensAt(i);
+const isDone = i => !!store.all[i];
+const focusDay = () => { // zářící baňka: dnešní, jinak první nedohraná
+  const free = DAYS.map((_, i) => i).filter(i => isOpen(i) && !isDone(i));
+  return free.length ? (TEST ? free[0] : free.at(-1)) : -1;
+};
+const minutesFor = (day, v) => {
+  const [ten, fifteen] = day.marks, ok = m => day.unit === 'points' ? v >= m : v <= m;
+  return ok(fifteen) ? 15 : ok(ten) ? 10 : 5;
+};
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const mark = (day, m) => day.unit === 'time' ? `do ${clock(m)}` : day.unit === 'points' ? `od ${m} b.` : `do ${m} ${m === 1 ? 'chyby' : 'chyb'}`;
+const result = (day, v) => day.unit === 'time' ? `Čas ${clock(v)}` : day.unit === 'points' ? `${v} ${v === 1 ? 'bod' : v > 1 && v < 5 ? 'body' : 'bodů'}` : v === 0 ? 'Bez chyby' : `${v} ${v === 1 ? 'chyba' : v < 5 ? 'chyby' : 'chyb'}`;
+const photoOf = day => (window.PHOTOS && PHOTOS[day.photo]) || `photos/${day.photo}.jpg`;
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+
+/* ---------- zvuky ---------- */
+let audio;
+function ding(f = 880, len = .25, vol = .08) {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+    o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+  } catch {}
+}
+const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => ding(f, .5), i * 130));
+
+/* ---------- stromek ---------- */
+const nodes = DAYS.map((_, i) => {
+  const b = el('button'); b.addEventListener('click', () => tap(i));
+  $('stage').append(b); return b;
+});
+function refresh() {
+  const now = focusDay();
+  nodes.forEach((n, k) => {
+    n.className = `day ${k ? '' : 'star '}${k === now ? 'is-today' : ''}`;
+    n.setAttribute('aria-label', `${DAYS[k].date}, ${isDone(k) ? 'odehráno' : isOpen(k) ? 'hra čeká' : 'zamčeno'}`);
+    paintDay(n, k);
+  });
+}
+let hintTimer;
+function hint(text) {
+  $('hint').textContent = text; $('hint').classList.add('on');
+  clearTimeout(hintTimer); hintTimer = setTimeout(() => $('hint').classList.remove('on'), 2200);
+}
+function tap(i) {
+  const n = nodes[i];
+  if (!isOpen(i)) {
+    n.classList.remove('nope'); n.getBoundingClientRect(); n.classList.add('nope');
+    return hint(`Otevře se ${DAYS[i].date}`);
+  }
+  const b = n.getBoundingClientRect(), s = $('screen');
+  from = `${b.x + b.width / 2}px ${b.y + b.height / 2}px`;
+  isDone(i) ? showWin(i) : showIntro(i);
+  s.showModal();
+  if (!calm) s.animate({ clipPath: [`circle(${b.width / 2}px at ${from})`, `circle(150% at ${from})`] }, { duration: 650, easing: 'cubic-bezier(.6,0,.2,1)' });
+}
+
+/* ---------- přepínání obrazovek ---------- */
+let from = '50% 50%', leave = null;
+function show(node, green) {
+  leave?.(); leave = null;
+  $('screen').className = green ? 'green' : '';
+  $('screen').replaceChildren(node);
+}
+function closeScreen() {
+  const s = $('screen'), end = () => { leave?.(); leave = null; s.close(); s.replaceChildren(); refresh(); };
+  if (calm) return end();
+  const a = s.animate({ clipPath: [`circle(150% at ${from})`, `circle(0 at ${from})`] }, { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
+  setTimeout(() => { end(); a.cancel(); }, 430);
+}
+$('screen').addEventListener('cancel', e => { e.preventDefault(); closeScreen(); });
+
+function showIntro(i) {
+  const day = DAYS[i], box = el('div', 'intro', `<time>${day.date}</time><h1>${day.game}</h1><p>${day.how}</p><div class="prizes"></div><p class="once">Máš jeden pokus. Hraje se o minuty škrabkání a masáže.</p><button class="big">Hrát</button><button class="quiet">Zpět na stromek</button>`);
+  [[5, 'za dohrání'], [10, mark(day, day.marks[0])], [15, mark(day, day.marks[1])]].forEach(([n, text]) => {
+    const d = el('div'), c = el('canvas'), g = c.getContext('2d');
+    c.width = 252; c.height = 300; g.scale(3, 3); g.translate(42, 64); ball(g, 32, GOLD, n, '#4a2203');
+    d.append(c, el('span', '', text)); box.querySelector('.prizes').append(d);
+  });
+  box.querySelector('.big').onclick = () => { ding(660); play(i); };
+  box.querySelector('.quiet').onclick = closeScreen;
+  show(box);
+}
+
+function play(i) {
+  const day = DAYS[i], box = el('div', 'play', `<div class="bar"><button aria-label="Ukončit hru"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 3l16 16M19 3L3 19" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"/></svg></button><output></output></div><div class="field"></div>`);
+  const out = box.querySelector('output'), stops = [];
+  let t = 0, last = performance.now(), over = false;
+  const tick = () => { const n = performance.now(); if (!document.hidden && !over) t += Math.min(1000, n - last); last = n; };
+  const timer = setInterval(() => { tick(); if (day.unit === 'time' && !over) out.textContent = clock(t / 1000); }, 100);
+  const api = {
+    photo: photoOf(day), box, stat: s => { out.textContent = s; }, onStop: f => stops.push(f),
+    later: (f, ms) => { const id = setTimeout(f, ms); stops.push(() => clearTimeout(id)); },
+    stopClock: () => { tick(); over = true; }, // čas se zastaví hned, výhra se ukáže až po animaci
+    finish(value) {
+      tick(); over = true;
+      const v = day.unit === 'time' ? Math.floor(t / 1000) : value;
+      store.all[i] = { v, min: minutesFor(day, v) }; store.save();
+      showWin(i, true);
+    },
+  };
+  show(box, true);
+  leave = () => { clearInterval(timer); stops.forEach(f => f()); };
+  box.querySelector('.bar button').onclick = closeScreen;
+  api.stat(day.unit === 'time' ? '0:00' : '');
+  GAMES[day.run](box.querySelector('.field'), api);
+  if (TEST) window.hra = api; // jen pro zkoušení v konzoli
+}
+
+/* ---------- výhra: vánoční fotka a poukázka ---------- */
+function showWin(i, fresh) {
+  const day = DAYS[i], r = store.all[i], last = i === DAYS.length - 1;
+  const total = Object.values(store.all).reduce((a, x) => a + x.min, 0);
+  const box = el('div', 'win', `<canvas id="snow"></canvas><div class="frame${day.wide ? ' wide' : ''}"><img alt="Naše fotka"><i></i><canvas></canvas></div>
+    <div><h2>${fresh ? 'Vyhráváš' : 'Vyhráno'} ${r.min} minut</h2><p class="what">škrabkání a masáže</p><p>${result(day, r.v)}${last || !fresh ? `, celkem máš ${total} minut` : ''}</p></div><button class="big share">Poslat výhru</button><button class="quiet">Zpět na stromek</button>`);
+  box.querySelector('img').src = photoOf(day);
+  box.querySelector('.share').onclick = e => send(r, e.currentTarget);
+  if (TEST) {
+    const again = el('button', 'quiet', 'Hrát znovu (jen test)');
+    again.onclick = () => { delete store.all[i]; store.save(); showIntro(i); };
+    box.append(again);
+  }
+  box.querySelector(':scope > .quiet').onclick = closeScreen;
+  show(box);
+  decorate(box.querySelector('.frame canvas'));
+  if (!calm) leave = snowfall(box.querySelector('#snow'));
+  if (fresh) {
+    fanfare();
+    if (!calm) box.querySelector('.frame').animate({ transform: ['scale(.1) rotate(-25deg)', 'scale(1.06) rotate(2deg)', 'rotate(-1.5deg)'], opacity: [0, 1, 1] }, { duration: 900, easing: 'cubic-bezier(.2,.8,.3,1)' });
+  }
+}
+async function send(r, b) {
+  const text = `Vyhrála jsem ${r.min} minut škrabkání a masáže. Kdy si je můžu vybrat?`;
+  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Zkopírováno'; } catch { b.textContent = 'Nejde odeslat'; } // kde sdílení nejde, text se zkopíruje
+  setTimeout(() => { b.textContent = 'Poslat výhru'; }, 1800);
+}
+
+/* ---------- start ---------- */
+document.documentElement.style.setProperty('--grain', (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 400;
+  const g = c.getContext('2d'); g.fillStyle = '#00000038';
+  for (let i = 0; i < 9000; i++) g.fillRect(rnd() * 400, rnd() * 400, 1.6, 1.6);
+  return `url(${c.toDataURL()}) 0 0/200px`;
+})());
+function layout() {
+  dpr = Math.min(3, devicePixelRatio || 1);
+  u = Math.min(innerWidth / 400, innerHeight / 775);
+  ox = (innerWidth - 400 * u) / 2; oy = (innerHeight - 790 * u) / 2;
+  document.documentElement.style.setProperty('--u', u + 'px');
+  $('dust').width = innerWidth * dpr; $('dust').height = innerHeight * dpr;
+  paintTree(); refresh();
+  if (calm) frame(9000);
+}
+layout();
+let wide = innerWidth;
+addEventListener('resize', () => { if (innerWidth !== wide || !$('screen').open) { wide = innerWidth; layout(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('screen').open) refresh(); }); // o půlnoci se otevře další den
+if (!calm) requestAnimationFrame(frame);
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
