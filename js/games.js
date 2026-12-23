@@ -235,39 +235,49 @@ const GAMES = {
     api.debug = { solve() { full.forEach((v, i) => { while (b[i] !== v && !done) cells[i].click(); }); }, given, signs, full, b, unique: () => count([...start], signs) };
   },
 
-  /* ----- 30. osmisměrka ----- */
-  search(box, api) {
-    const C = 9, R = 10, N = C * R, words = WORDS.map(w => w.match(/CH|./g)), msg = MESSAGE.replace(/ /g, '').match(/CH|./g), dirs = [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]];
-    let g, free;
-    for (let tries = 0; ; tries++) { // rozmisťuje slova, dokud nezbude místo pro celý vzkaz
-      g = Array(N).fill(''); let ok = true;
-      for (const w of [...words].sort((a, b) => b.length - a.length)) {
-        const spots = []; for (let i = 0; i < N; i++) for (const [dx, dy] of dirs) { const x = i % C, y = i / C | 0, X = x + dx * (w.length - 1), Y = y + dy * (w.length - 1); if (X < 0 || Y < 0 || X >= C || Y >= R) continue; if (w.every((l, k) => { const c = g[(y + dy * k) * C + x + dx * k]; return !c || c === l; })) spots.push([x, y, dx, dy]); }
-        if (!spots.length) { ok = false; break; } const [x, y, dx, dy] = pick(spots); w.forEach((l, k) => { g[(y + dy * k) * C + x + dx * k] = l; });
-      }
-      free = g.map((l, i) => l ? -1 : i).filter(i => i >= 0); if (ok && free.length >= msg.length) break; if (tries > 3000) throw Error('Slova se do osmisměrky nevejdou');
-    }
-    const hidden = shuffle([...free]).slice(0, msg.length).sort((a, b) => a - b); free.forEach(i => { g[i] = '♥'; }); hidden.forEach((i, k) => { g[i] = msg[k]; });
-    const s = sheet('', C / R, 250), pad = el('div', 'letters'), list = el('div', 'list'); pad.style.gridTemplate = `repeat(${R}, 1fr) / repeat(${C}, 1fr)`;
-    const cells = g.map(l => { const b = el('b', '', l); pad.append(b); return b; }), tags = WORDS.map(w => { const e = el('span', '', w); list.append(e); return e; });
-    const marks = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); marks.setAttribute('viewBox', `0 0 ${C * 40} ${R * 40}`); marks.setAttribute('class', 'marks'); s.append(pad, marks); box.append(s, list);
-    const line = col => { const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('stroke', col); marks.append(l); return l; };
-    const lay = (l, a, b) => { l.setAttribute('x1', a[0] * 40 + 20); l.setAttribute('y1', a[1] * 40 + 20); l.setAttribute('x2', b[0] * 40 + 20); l.setAttribute('y2', b[1] * 40 + 20); };
-    let start = null, live, end, found = 0;
-    const cell = e => { const r = pad.getBoundingClientRect(); return [(e.clientX - r.x) / r.width * C - .5, (e.clientY - r.y) / r.height * R - .5]; };
-    const test = (a, b) => { const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])), dx = Math.sign(b[0] - a[0]), dy = Math.sign(b[1] - a[1]), t = Array.from({ length: n + 1 }, (_, k) => g[(a[1] + dy * k) * C + a[0] + dx * k]), f = t.join(''), r = [...t].reverse().join(''); return WORDS.findIndex((w, i) => (w === f || w === r) && !tags[i].className); };
-    const select = (a, b, l) => {
-      const i = test(a, b); if (i < 0) { l.remove(); return; }
-      tags[i].className = 'hit'; found++; ding(880, .25); l.setAttribute('stroke', ['#9df0d2', '#ffd873', '#ffb3a6'][found % 3]);
-      if (found === WORDS.length) { api.stopClock(); marks.style.opacity = 0; cells.forEach((c, i) => c.classList.add(hidden.includes(i) ? 'msg' : 'fade')); list.innerHTML = `<span style="font:27px var(--festive)">${MESSAGE}</span>`; fanfare(); api.later(() => api.finish(), 4200); }
+  /* ----- 30. sladké trojice ----- */
+  sweets(box, api) {
+    const C = 7, R8 = 8, N = C * R8, LEN = 90, bar = el('div', 'timebar', '<i></i>'), s = sheet('sweets', C / R8, 230), c = el('canvas'), note = el('p', 'note', 'Tři stejné v řadě nebo ve sloupci zmizí'); s.append(backdrop(api.photo), c); box.append(bar, s, note);
+    const Z = s.clientWidth / C, q = Math.min(3, devicePixelRatio || 1), g = c.getContext('2d'), fx = sparks(), texts = []; c.width = s.clientWidth * q; c.height = s.clientHeight * q; g.setTransform(q, 0, 0, q, 0, 0);
+    const art = SWEETS.map(f => { const e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = Math.round(Z * q); x.scale(e.width / 52, e.width / 52); x.translate(26, 26); f(x); return e; });
+    const tile = () => ({ k: Math.random() * SWEETS.length | 0, x: 0, y: 0, z: 1 }); let b, sel = -1, want = null, anim = null, left = LEN, score = 0, idle = 0, t = 0, over = false, out = 0;
+    const runs = () => { const r = []; for (const [n, m, at] of [[R8, C, (a, i) => a * C + i], [C, R8, (a, i) => i * C + a]]) for (let a = 0; a < n; a++) for (let i = 0; i < m;) { let e = i + 1; while (e < m && b[at(a, e)].k === b[at(a, i)].k) e++; if (e - i > 2) r.push(Array.from({ length: e - i }, (_, d) => at(a, i + d))); i = e; } return r; };
+    const near = (i, j) => Math.abs(i % C - j % C) + Math.abs((i / C | 0) - (j / C | 0)) === 1, flip = (i, j) => { [b[i], b[j]] = [b[j], b[i]]; };
+    const moves = () => { const r = []; for (let i = 0; i < N; i++) for (const j of [i + 1, i + C]) if (j < N && near(i, j)) { flip(i, j); const m = runs(); flip(i, j); if (m.length) r.push([i, j, new Set(m.flat()).size]); } return r; };
+    const deal = () => { do b = Array.from({ length: N }, tile); while (runs().length || !moves().length); }; deal();
+    const run = (len, f, done) => { anim = { t: 0, len, f, done }; };
+    const slide = (i, j, done) => { flip(i, j); sel = -1; const A = b[i], B = b[j], dx = (j % C) - (i % C), dy = (j / C | 0) - (i / C | 0); run(.15, p => { const e = 1 - ease(p); A.x = dx * e; A.y = dy * e; B.x = -dx * e; B.y = -dy * e; }, done); };
+    const go = (i, j) => { idle = 0; slide(i, j, () => { if (runs().length) solve(1); else { ding(190, .12); slide(i, j, rest); } }); };
+    const rest = () => { if (left <= 0) return end(); if (!moves().length) { note.textContent = 'Žádný tah nezbyl, míchám'; run(.3, p => b.forEach(o => { o.z = 1 - p; }), () => { deal(); run(.3, p => b.forEach(o => { o.z = p; }), rest); }); return; } if (want) { const w = want; want = null; go(...w); } };
+    const solve = chain => { // zmizení, body, sesypání a případná řetězová reakce
+      const r = runs(); if (!r.length) return rest(); const hit = new Set(r.flat()), add = hit.size * chain + r.reduce((a, x) => a + (x.length > 4 ? 5 : x.length > 3 ? 2 : 0), 0); score += add; api.stat(String(score)); idle = 0;
+      ding(560 + chain * 130, .2); let X = 0, Y = 0; hit.forEach(i => { const x = (i % C + .5) * Z, y = ((i / C | 0) + .5) * Z; X += x; Y += y; fx.burst(x, y, 6, 110, ['#ffd75e', '#fffaf0', '#ff8a70']); }); texts.push({ x: X / hit.size, y: Y / hit.size, s: `+${add}`, life: 1, z: 24 + Math.min(18, add) });
+      run(.17, p => hit.forEach(i => { b[i].z = 1 - p; }), () => {
+        let deep = 0; for (let x = 0; x < C; x++) { const keep = []; for (let y = R8 - 1; y >= 0; y--) if (!hit.has(y * C + x)) keep.push([b[y * C + x], y]); for (let y = R8 - 1, n = 0, m = 1; y >= 0; y--, n++) { const [o, from] = keep[n] || [tile(), -m++]; o.d = y - from; deep = Math.max(deep, o.d); o.y = -o.d; b[y * C + x] = o; } }
+        run(.12 + .05 * deep, p => b.forEach(o => { if (o.d) o.y = Math.min(0, -o.d + deep * p * p * 1.02); }), () => { b.forEach(o => { o.y = 0; o.d = 0; }); solve(chain + 1); });
+      });
     };
-    pad.onpointerdown = e => { const p = cell(e).map(Math.round); if (found === WORDS.length || p[0] < 0 || p[1] < 0 || p[0] >= C || p[1] >= R) return; pad.setPointerCapture(e.pointerId); start = end = p; live = line('#ffd873'); lay(live, start, end); };
-    pad.onpointermove = e => { // tah se přichytí k nejbližšímu z osmi směrů
-      if (!start) return; const [x, y] = cell(e), dx = x - start[0], dy = y - start[1], a = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * Math.PI / 4, ux = Math.round(Math.cos(a)), uy = Math.round(Math.sin(a)); let n = Math.round(Math.max(Math.abs(dx), Math.abs(dy)));
-      while (n && (start[0] + ux * n < 0 || start[0] + ux * n >= C || start[1] + uy * n < 0 || start[1] + uy * n >= R)) n--; end = [start[0] + ux * n, start[1] + uy * n]; lay(live, start, end);
+    const end = () => { over = true; sel = -1; note.textContent = MESSAGE; note.classList.add('big-note'); fanfare(); b.forEach((o, i) => { o.w = (R8 - 1 - (i / C | 0)) * .09 + Math.random() * .25; o.v = 0; }); api.later(() => api.finish(score), 4200); };
+    const spot = e => { const r = c.getBoundingClientRect(), x = (e.clientX - r.x) / Z | 0, y = (e.clientY - r.y) / Z | 0; return x >= 0 && y >= 0 && x < C && y < R8 ? y * C + x : -1; }; let from = null;
+    const ask = (i, j) => { if (over || left <= 0) return; if (anim) want = [i, j]; else go(i, j); };
+    c.style.touchAction = 'none'; c.onpointerdown = e => { const i = spot(e); if (i < 0) return; if (sel >= 0 && near(sel, i)) { const a = sel; sel = -1; from = null; return ask(a, i); } from = [i, e.clientX, e.clientY]; try { c.setPointerCapture(e.pointerId); } catch {} };
+    c.onpointermove = e => { if (!from) return; const dx = e.clientX - from[1], dy = e.clientY - from[2], [i] = from; if (Math.max(Math.abs(dx), Math.abs(dy)) < Z * .36) return; const j = Math.abs(dx) > Math.abs(dy) ? i + Math.sign(dx) : i + Math.sign(dy) * C; from = null; sel = -1; if (j >= 0 && j < N && near(i, j)) ask(i, j); };
+    c.onpointerup = () => { if (from) { sel = sel === from[0] ? -1 : from[0]; from = null; } }; c.onpointercancel = () => { from = null; };
+    let tip = null; const step = dt => {
+      t += dt; if (over) { out = Math.min(1, out + dt * .9); b.forEach(o => { if ((o.w -= dt) < 0) { o.v += 26 * dt; o.y += o.v * dt; } }); return; }
+      if (left > 0 && (left -= dt) <= 0) { left = 0; want = null; if (!anim) return end(); }
+      if (anim) { const a = anim; a.t += dt; const p = Math.min(1, a.t / a.len); a.f(p); if (p === 1) { anim = null; a.done(); } } else if ((idle += dt) > 5) tip ??= pick(moves()); if (idle < 5) tip = null; // po pěti vteřinách poradí
     };
-    pad.onpointerup = pad.onpointercancel = () => { if (!start) return; const a = start; start = null; select(a, end, live); };
-    api.debug = { solve() { for (let i = 0; i < N; i++) for (const [dx, dy] of dirs) for (let n = 3; n < 10; n++) { const a = [i % C, i / C | 0], b = [a[0] + dx * n, a[1] + dy * n]; if (found < WORDS.length && b[0] >= 0 && b[1] >= 0 && b[0] < C && b[1] < R && test(a, b) >= 0) { const l = line('#fff'); lay(l, a, b); select(a, b, l); } } }, text: () => hidden.map(i => g[i]).join('') };
+    const draw = dt => {
+      bar.firstChild.style.transform = `scaleX(${left / LEN})`; g.globalAlpha = 1; g.clearRect(0, 0, C * Z, R8 * Z); g.globalAlpha = 1 - out;
+      for (let i = 0; i < N; i++) { g.fillStyle = (i % C + (i / C | 0)) % 2 ? '#0a6a3b' : '#07592f'; g.fillRect(i % C * Z, (i / C | 0) * Z, Z + .5, Z + .5); } g.globalAlpha = 1;
+      if (sel >= 0) { g.strokeStyle = '#ffd75e'; g.lineWidth = 3; g.beginPath(); g.roundRect(sel % C * Z + 2, (sel / C | 0) * Z + 2, Z - 4, Z - 4, 9); g.stroke(); }
+      b.forEach((o, i) => { const z = Z * o.z * (sel === i ? 1.08 : 1); g.save(); g.translate((i % C + .5 + o.x) * Z, ((i / C | 0) + .5 + o.y) * Z); if (tip && (tip[0] === i || tip[1] === i)) g.rotate(Math.sin(t * 13) * .17); g.drawImage(art[o.k], -z / 2, -z / 2, z, z); g.restore(); });
+      fx.draw(g, dt); g.textAlign = 'center'; g.lineJoin = 'round';
+      for (let i = texts.length - 1; i >= 0; i--) { const x = texts[i]; x.life -= dt * 1.2; x.y -= 34 * dt; if (x.life <= 0) { texts.splice(i, 1); continue; } g.globalAlpha = Math.min(1, x.life * 2); g.font = `${x.z}px "Berkshire Swash", serif`; g.lineWidth = 6; g.strokeStyle = '#04331b'; g.strokeText(x.s, x.x, x.y); g.fillStyle = '#ffe08a'; g.fillText(x.s, x.x, x.y); } g.globalAlpha = 1;
+    };
+    api.stat('0'); api.onStop(loop(dt => { step(dt); draw(dt); }));
+    api.debug = { step, draw, moves, go: ask, busy: () => !!anim, state: () => ({ left, score, over }) };
   },
 
   /* ----- 31. ohňostroj ----- */
@@ -292,18 +302,53 @@ const GAMES = {
     api.debug = { solve() { all.sort((a, b) => a[0] - b[0]).forEach(([, b]) => b.click()); } };
   },
 
-  /* ----- 1. ledna: kvíz ----- */
-  quiz(box, api) {
-    const wrap = el('div', 'quiz'), dots = el('div', 'dots', '<i></i>'.repeat(QUIZ.length)); let n = 0, pts = 0; box.append(wrap);
-    const ask = () => {
-      const [q, right, ...rest] = QUIZ[n]; let locked = false; wrap.replaceChildren(dots, el('h2', '', q));
-      const btns = shuffle([right, ...rest]).map(a => { const b = el('button', '', a); b.onclick = () => {
-        if (locked) return; locked = true; const ok = a === right; b.className = ok ? 'yes' : 'no'; if (!ok) btns.find(x => x.textContent === right).className = 'yes';
-        dots.children[n].className = ok ? 'yes' : 'no'; if (ok) pts += 10; ding(ok ? 880 : 180, .25); api.stat(String(pts));
-        api.later(() => ++n < QUIZ.length ? ask() : api.finish(pts), ok ? 900 : 1700);
-      }; return b; });
-      wrap.append(...btns);
+  /* ----- 1. ledna: Nox na sáňkách ----- */
+  sled(box, api) {
+    const c = el('canvas', 'cover'); box.append(c); const g = fit(c), W = innerWidth, H = innerHeight, k = Math.min(W / 390, H / 760) * .82, LEN = 60, ny = H * .38, fx = sparks(), texts = [], items = [], trail = [];
+    let dog = null; const pic = new Image(); pic.onload = () => { dog = noxFrames(pic); }; pic.src = (window.PHOTOS && PHOTOS.nox) || 'photos/nox.webp';
+    const art = Object.fromEntries(Object.entries(HILL).map(([n, [w, h, f]]) => { const e = document.createElement('canvas'), x = e.getContext('2d'), z = k * 3; e.width = w * z; e.height = (h + 10) * z; x.scale(z, z); x.translate(w / 2, h); f(x); return [n, { e, w: w * k, h: (h + 10) * k, oy: h * k }]; }));
+    const barY = api.box.querySelector('.bar').getBoundingClientRect().bottom + 6, top = barY + 16, TH = Math.ceil(H * .9), snow = document.createElement('canvas'), sg = snow.getContext('2d'); snow.width = W * 2; snow.height = TH * 2; sg.scale(2, 2);
+    sg.fillStyle = '#fbf3cf'; sg.fillRect(0, 0, W, TH); for (let i = 0; i < 5200; i++) { const x = Math.random() * W, e = Math.abs(x / W - .5) * 2; sg.fillStyle = Math.random() < .5 ? '#14d3a4' : '#d9cc97'; sg.globalAlpha = .12 + .6 * e * e * Math.random(); sg.fillRect(x, Math.random() * TH, 1.3, 1.3); }
+    for (let i = 0; i < 26; i++) { const x = Math.random() * W, y = 20 + Math.random() * (TH - 40), w = 14 + Math.random() * 26; sg.globalAlpha = .5; sg.strokeStyle = '#8fe0c6'; sg.lineWidth = 2; sg.lineCap = 'round'; sg.beginPath(); sg.moveTo(x, y); sg.quadraticCurveTo(x + w / 2, y - 6, x + w, y); sg.stroke(); } // závěje
+    const wood = document.createElement('canvas'), wg = wood.getContext('2d'); wood.width = W * 2; wood.height = (top + 34) * 2; wg.scale(2, 2); wg.fillStyle = '#04522a'; wg.fillRect(0, 0, W, top + 16); for (const [n, y, col] of [[13, top + 12, '#076b38'], [11, top + 26, '#033a1d']]) for (let i = 0; i <= n; i++) { const x = (i + (n % 2 ? .1 : .6) + Math.random() * .3) * W / n, w = W / n * .72, h = 34 + Math.random() * 18; wg.fillStyle = col; wg.beginPath(); wg.moveTo(x, y - h); wg.lineTo(x + w, y); wg.lineTo(x - w, y); wg.fill(); } // les nahoře na kopci
+    let x = W / 2, goal = x, lean = 0, t = 0, clock = 0, dist = 0, next = 0, seg = 0, path = W / 2, side = 0, slow = 1, safe = 0, bump = 0, score = 0, gate = null, ended = false, grab = null; const SEG = H * .42, lo = 52 * k, hi = W - 52 * k;
+    c.style.touchAction = 'none'; c.onpointerdown = e => { grab = [e.clientX, goal]; try { c.setPointerCapture(e.pointerId); } catch {} }; c.onpointermove = e => { if (!grab) return; const w = grab[1] + (e.clientX - grab[0]) * 1.25; goal = Math.max(lo, Math.min(hi, w)); if (w !== goal) grab = [e.clientX, goal]; }; c.onpointerup = c.onpointercancel = () => { grab = null; }; // tah prstem kdekoli
+    const add = (n, X, y, r) => items.push({ n, x: X, y, r, a: Math.random() * TAU });
+    const row = () => { // úsek trati: kost leží vždy na průjezdné cestě a překážky stojí mimo ni
+      const p = Math.min(1, t / LEN), y0 = H + 60, was = path; path = Math.max(lo + 8, Math.min(hi - 8, path + (Math.random() * 2 - 1) * W * .5)); seg++;
+      add(seg % 8 === 0 ? 'gold' : 'bone', path, y0 + SEG, 0);
+      if (seg > 1) for (const [f, n] of [[.5, 1 + (Math.random() < p)], [1, Math.random() < .45 + p * .5 ? 1 : 0]]) for (let i = 0; i < n; i++) { const free = was + (path - was) * f; for (let z = 0; z < 12; z++) { const X = 24 * k + Math.random() * (W - 48 * k); if (Math.abs(X - free) < (f < 1 ? 92 : 84) * k || items.some(o => o.r && Math.abs(o.y - (y0 + SEG * f)) < 60 * k && Math.abs(o.x - X) < 66 * k)) continue; const m = pick(['pine', 'pine', 'man', 'stone']); add(m, X, y0 + SEG * f, m === 'pine' ? 17 : m === 'man' ? 20 : 25); break; } }
     };
-    api.stat('0'); ask();
+    const step = dt => {
+      t += dt; clock += dt; slow = Math.min(1, slow + dt * .9); safe = Math.max(0, safe - dt); bump = Math.max(0, bump - dt * 1.3);
+      const v = H * (.42 + .4 * Math.min(1, t / LEN)) * slow * (gate?.done ? Math.max(0, 1 - gate.done * .8) : 1), d = v * dt; dist += d;
+      if (t < LEN) { while (dist > next) { row(); next += SEG; } } else if (!gate) { const low = Math.max(H, ...items.map(o => o.y)); gate = { y: low + H * .3 }; }
+      while (dist > side) { for (const s of [0, 1]) if (Math.random() < .7) items.push({ n: 'pine', x: s ? W + 4 : -4, y: H + 110 + Math.random() * 40, r: 0, deco: 1, a: 0 }); side += H * .17; }
+      if (gate?.done) goal = W / 2; const px = x; x += (goal - x) * Math.min(1, dt * 13); lean += (Math.max(-1, Math.min(1, (x - px) / Math.max(dt, .001) / 480)) - lean) * Math.min(1, dt * 10);
+      trail.push({ x, y: ny }); for (const o of trail) o.y -= d; while (trail.length && trail[0].y < 0) trail.shift();
+      for (let i = items.length - 1; i >= 0; i--) {
+        const o = items[i], y0 = o.y; o.y -= d; if (o.fall) o.fall = Math.min(1, o.fall + dt * 3.2); if (o.y < 0) { items.splice(i, 1); continue; } if (o.deco || o.fall) continue;
+        const cross = y0 > ny - 8 * k && o.y <= ny + 8 * k, dx = Math.abs(o.x - x);
+        if (!o.r) { if (y0 > ny - 34 * k && o.y <= ny + 14 * k && dx < 50 * k) { const n = o.n === 'gold' ? 3 : 1; score += n; api.stat(String(score)); ding(n > 1 ? 1175 : 780 + Math.random() * 120, .18); fx.burst(o.x, o.y - 16 * k, n > 1 ? 24 : 9, 140, ['#ffd75e', '#ffb02e']); texts.push({ x: o.x, y: o.y - 60 * k, s: `+${n}`, c: '#0b7d34', life: 1 }); items.splice(i, 1); } }
+        else if (cross && !safe && dx < (30 + o.r) * k) { o.fall = .01; o.to = Math.sign(o.x - x) || 1; score = Math.max(0, score - 3); api.stat(String(score)); slow = .25; safe = 1.2; bump = 1; ding(130, .3, .16); fx.burst(o.x, o.y - 24 * k, 46, 230, ['#8fe0c6', '#ffffff']); texts.push({ x, y: ny - 150 * k, s: '−3', c: '#cf120c', life: 1 }); }
+      }
+      if (gate) { gate.y -= d; if (gate.y <= ny && !gate.done) { gate.done = .01; fanfare(); for (let i = 0; i < 5; i++) api.later(() => fx.burst(W * (.15 + Math.random() * .7), H * (.2 + Math.random() * .35), 60, 330), i * 170); } if (gate.done && (gate.done += dt) > 1.9 && !ended) { ended = true; api.finish(score); } }
+    };
+    const draw = dt => {
+      g.globalAlpha = 1; for (let y = -(dist % TH); y < H; y += TH) g.drawImage(snow, 0, y, W, TH);
+      g.lineCap = 'butt'; g.strokeStyle = '#8fdcc4'; g.lineWidth = 4 * k; for (const s of [-34, 34]) { g.beginPath(); trail.forEach((o, i) => i ? g.lineTo(o.x + s * k, o.y) : g.moveTo(o.x + s * k, o.y)); g.stroke(); }
+      const put = o => { const a = art[o.n]; g.save(); g.translate(o.x, o.y); if (o.fall) { g.globalAlpha = 1 - o.fall * .55; g.rotate(o.to * ease(o.fall) * 1.35); } else if (!o.r && !o.deco) g.translate(0, Math.sin(clock * 5 + o.a) * 3); g.drawImage(a.e, -a.w / 2, -a.oy, a.w, a.h); g.restore(); };
+      const flag = () => { // cílová brána
+        const y = gate.y, h = 150 * k, z = 40 * k; for (const X of [14, W - 14]) { g.fillStyle = '#8a4b1a'; g.fillRect(X - 5, y - h, 10, h); g.fillStyle = '#5b2c0a'; g.fillRect(X + 1, y - h, 4, h); }
+        g.fillStyle = '#d3180f'; g.fillRect(8, y - h - 4, W - 16, z); g.fillStyle = '#8c0a08'; g.fillRect(8, y - h - 4 + z * .8, W - 16, z * .2); g.fillStyle = '#fbf3cf'; g.font = `${31 * k}px "Berkshire Swash", serif`; g.textAlign = 'center'; g.fillText('Cíl', W / 2, y - h + z * .6);
+      };
+      const all = items.map(o => [o.y, () => put(o)]); if (gate) all.push([gate.y, flag]);
+      all.push([ny, () => { if (!dog) return; g.save(); g.translate(x, ny); g.scale(k * 1.08, k * 1.08); if (safe && !bump && Math.sin(clock * 40) > 0) g.globalAlpha = .55; sledge(g, dog, clock, lean, bump); g.restore(); }]); all.sort((a, b) => a[0] - b[0]).forEach(a => a[1]());
+      g.drawImage(wood, 0, 0, W, top + 34); g.lineCap = 'round'; g.lineWidth = 7; for (const [col, f] of [['#01301b', 1], ['#f4b02b', Math.max(0, 1 - t / LEN)]]) if (f) { g.strokeStyle = col; g.beginPath(); g.moveTo(20, barY); g.lineTo(20 + (W - 40) * f, barY); g.stroke(); }
+      fx.draw(g, dt); g.textAlign = 'center'; g.lineJoin = 'round'; g.font = `${34 * k}px "Berkshire Swash", serif`;
+      for (let i = texts.length - 1; i >= 0; i--) { const s = texts[i]; s.life -= dt * 1.3; s.y -= 60 * dt; if (s.life <= 0) { texts.splice(i, 1); continue; } g.globalAlpha = Math.min(1, s.life * 2); g.lineWidth = 6; g.strokeStyle = '#fffaf0'; g.strokeText(s.s, s.x, s.y); g.fillStyle = s.c; g.fillText(s.s, s.x, s.y); } g.globalAlpha = 1;
+    };
+    api.stat('0'); api.onStop(loop(dt => { step(dt); draw(dt); }));
+    api.debug = { step, draw, items, ny, k, aim: v => { goal = Math.max(lo, Math.min(hi, v)); }, state: () => ({ t, x, score, seg, safe, ended, gate }) };
   },
 };

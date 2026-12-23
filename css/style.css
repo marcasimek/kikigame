@@ -146,16 +146,6 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .rules i { width: 27px; height: 27px; border-radius: 6px; } .rules i.bite { background-color: #ffe09a; } .rules i.poop { background-color: #a9ecd8; }
 .rules b { width: 24px; height: 24px; display: inline-grid; place-items: center; margin-left: 10px; border-radius: 50%; background: var(--pine); font: 700 18px/1 var(--plain); }
 
-/* osmisměrka */
-.letters { display: grid; width: 100%; height: 100%; background: var(--cream); color: var(--ink); border-radius: 6px; touch-action: none; }
-.letters b { display: grid; place-items: center; font: 600 21px/1 var(--plain); z-index: 1; }
-.letters b.msg { color: var(--red); transform: scale(1.25); transition: .4s; }
-.letters b.fade { opacity: .22; transition: .4s; }
-.sheet > svg.marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: multiply; }
-.marks line { stroke-width: 28; stroke-linecap: round; }
-.list { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 14px; max-width: 390px; padding: 0 12px; font: 600 16px/1.35 var(--plain); }
-.list .hit { opacity: .4; text-decoration: line-through; }
-
 /* rakety */
 .pad { position: relative; display: grid; grid-template-columns: repeat(5, 1fr); grid-auto-rows: 1fr; gap: 4px 2px; width: min(100vw - 16px, 430px); height: min(74dvh, 660px); margin-top: -4dvh; }
 .pad button { position: relative; min-height: 0; }
@@ -168,15 +158,6 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @keyframes fly { 16% { transform: translateY(5px) scale(1.04, .95); animation-timing-function: cubic-bezier(.5, 0, .9, .55); } 100% { transform: translateY(-112dvh) rotate(3deg); } }
 @keyframes buzz { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
 
-/* kvíz */
-.quiz { width: min(100vw - 36px, 460px); display: grid; gap: 14px; text-align: center; }
-.quiz h2 { min-height: 4.3em; display: grid; place-items: center; font-weight: 400; font-size: 31px; line-height: 1.15; text-wrap: balance; }
-.quiz button { min-height: 68px; padding: 8px 18px 12px; border-radius: 16px; background: var(--cream); color: var(--ink); font-size: 24px; line-height: 1.15; }
-.quiz button.yes { background: var(--teal); } .quiz button.no { background: #ff9c86; }
-.dots { display: flex; justify-content: center; gap: 9px; }
-.dots i { width: 14px; height: 14px; border-radius: 50%; background: #0000004d; }
-.dots i.yes { background: var(--gold); } .dots i.no { background: #fbf3cf66; }
-
 @media (prefers-reduced-motion: reduce) { .art, .halo { animation: none !important; } }
 
 /* úvodní heslo */
@@ -188,3 +169,8 @@ html:has(#lock:not([hidden])), body:has(#lock:not([hidden])) { background: var(-
 #lock input:focus { outline: 4px solid var(--gold); }
 #lock p { min-height: 2.7em; margin: 14px 0 4px; font-size: 19px; }
 #lock.wrong input { animation: buzz .3s; }
+
+/* sladké trojice */
+.sweets { overflow: hidden; } .sweets canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .sweets .photo { object-position: 50% 100%; }
+.timebar { width: min(100vw - 40px, 420px); height: 7px; border-radius: 4px; background: #01301b; overflow: hidden; } .timebar i { display: block; height: 100%; border-radius: 4px; background: #f4b02b; transform-origin: 0 50%; }
+.note { min-height: 40px; margin: 0; font-size: 19px; text-align: center; } .big-note { font-size: 31px; }

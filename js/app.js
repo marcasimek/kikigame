@@ -124,15 +124,14 @@ function showWin(i, fresh) {
   const day = DAYS[i], r = store.all[i], last = i === DAYS.length - 1;
   const total = Object.values(store.all).reduce((a, x) => a + x.min, 0);
   const box = el('div', 'win', `<canvas id="snow"></canvas><div class="frame${day.wide ? ' wide' : ''}"><img alt="Naše fotka"><i></i><canvas></canvas></div>
-    <div><h2>${fresh ? 'Vyhráváš' : 'Vyhráno'} ${r.min} minut</h2><p class="what">škrabkání a masáže</p><p>${result(day, r.v)}${last || !fresh ? `, celkem máš ${total} minut` : ''}</p></div><button class="big share">Poslat výhru</button><button class="quiet">Zpět na stromek</button>`);
+    <div><h2>${fresh ? 'Vyhráváš' : 'Vyhráno'} ${r.min} minut</h2><p class="what">škrabkání a masáže</p><p>${result(day, r.v)}${last || !fresh ? `, celkem máš ${total} minut` : ''}</p></div><button class="big">Zpět na stromek</button>`);
   box.querySelector('img').src = photoOf(day);
-  box.querySelector('.share').onclick = e => send(r, e.currentTarget);
   if (TEST) {
     const again = el('button', 'quiet', 'Hrát znovu (jen test)');
     again.onclick = () => { delete store.all[i]; store.save(); showIntro(i); };
     box.append(again);
   }
-  box.querySelector(':scope > .quiet').onclick = closeScreen;
+  box.querySelector('.big').onclick = closeScreen;
   show(box);
   decorate(box.querySelector('.frame canvas'));
   if (!calm) leave = snowfall(box.querySelector('#snow'));
@@ -140,12 +139,6 @@ function showWin(i, fresh) {
     fanfare();
     if (!calm) box.querySelector('.frame').animate({ transform: ['scale(.1) rotate(-25deg)', 'scale(1.06) rotate(2deg)', 'rotate(-1.5deg)'], opacity: [0, 1, 1] }, { duration: 900, easing: 'cubic-bezier(.2,.8,.3,1)' });
   }
-}
-async function send(r, b) {
-  const text = `Vyhrála jsem ${r.min} minut škrabkání a masáže. Kdy si je můžu vybrat?`;
-  if (navigator.share) { try { await navigator.share({ text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  try { await navigator.clipboard.writeText(text); b.textContent = 'Zkopírováno'; } catch { b.textContent = 'Nejde odeslat'; } // kde sdílení nejde, text se zkopíruje
-  setTimeout(() => { b.textContent = 'Poslat výhru'; }, 1800);
 }
 
 /* ---------- start ---------- */

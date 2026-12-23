@@ -1,4 +1,4 @@
-// Úvodní heslo. Fotky, slova i kvíz jsou v data.bin zašifrované (AES-GCM, klíč z hesla přes PBKDF2) a bez hesla se hra nenačte.
+// Úvodní heslo. Fotky, slovo i vzkaz jsou v data.bin zašifrované (AES-GCM, klíč z hesla přes PBKDF2) a bez hesla se hra nenačte.
 (() => {
   const form = document.getElementById('lock'), input = form.querySelector('input'), button = form.querySelector('button'), note = form.querySelector('p');
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 400; g.fillStyle = '#00000038'; // zrnitý papír jako na ostatních obrazovkách

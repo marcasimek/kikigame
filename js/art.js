@@ -1,6 +1,6 @@
 // Kresba stromku, baněk, číslic a psa. Vše se kreslí kódem, bez obrázků.
 // x, y, průměr
-const POS = [[200, 124, 110], [136, 304, 58], [266, 290, 58], [68, 458, 62], [196, 440, 54], [326, 470, 58], [92, 676, 60], [214, 636, 62], [332, 692, 58]];
+const POS = [[200, 124, 110], [142, 312, 58], [247, 324, 58], [68, 458, 62], [196, 440, 54], [326, 470, 58], [92, 676, 60], [214, 636, 62], [332, 692, 58]];
 // Barvy baněk: základ, stín, světlo
 const RED = ['#ee1509', '#6d0508', '#ff6a4a'], GREEN = ['#0b7d34', '#023318', '#35ad58'], PINE = ['#04401f', '#001a0d', '#1d7a43'], GOLD = ['#f4b02b', '#a35a06', '#fff0a3'];
 const SKIN = [GOLD, GREEN, RED, RED, PINE, GREEN, GREEN, RED, PINE];
@@ -302,6 +302,65 @@ function coal(g) {
   const p = (d, f) => { g.fillStyle = f; g.fill(new Path2D(d)); };
   g.strokeStyle = '#fbf3cf'; g.lineWidth = 4; g.lineJoin = 'round'; g.stroke(new Path2D('M-22 8L-14-16L8-21L24-4L18 18L-10 22Z'));
   p('M-22 8L-14-16L8-21L24-4L18 18L-10 22Z', '#2c2d35'); p('M-14-16L8-21L2-3L-22 8Z', '#6d6f7c'); p('M8-21L24-4L2-3Z', '#4a4b57'); p('M2-3L24-4L18 18Z', '#1c1d24');
+}
+
+/* ---------- cukroví (jednotky ±24) ---------- */
+const grain = (g, path, r, shade, light, n = 1500) => { // tečkovaný stín vpravo dole a světlo vlevo nahoře
+  g.save(); g.clip(path);
+  for (let i = 0; i < n; i++) { const x = R(-1, 1), y = R(-1, 1), d = Math.hypot(x + .4, y + .45), q = rnd(); if (q < Math.pow(clamp((d - .6) / .8), 1.3)) g.fillStyle = shade; else if (q < .5 * clamp(1 - d / .6)) g.fillStyle = light; else continue; g.fillRect(x * r, y * r, .8, .8); }
+  g.restore();
+};
+const petals = (n, r, q) => { let d = ''; for (let i = 0; i <= n * 8; i++) { const a = i / (n * 8) * TAU, z = r + q * Math.cos(a * n); d += `${i ? 'L' : 'M'}${(Math.sin(a) * z).toFixed(2)} ${(-Math.cos(a) * z).toFixed(2)}`; } return new Path2D(d + 'Z'); };
+const SWEETS = [
+  g => { const o = petals(8, 19.5, 1.8), h = new Path2D('M0 11C-14 2-10-9-4-8.500C-1.500-8 0-6 0-4.500C0-6 1.500-8 4-8.500C10-9 14 2 0 11Z'); g.fillStyle = '#f3cf8e'; g.fill(o); grain(g, o, 21, '#b8792a', '#fff6df', 2400); g.strokeStyle = '#a5601c'; g.lineWidth = 1.6; g.fillStyle = '#e3170c'; g.fill(h); grain(g, h, 12, '#7d0806', '#ff7a5c', 700); g.stroke(h); }, // linecké se srdíčkem
+  g => { const o = new Path2D('M-19 9C-23-14 5-26 19-9C24-1 22 9 17 13C13 15 11 11 12 6C12-3 3-6-4 0C-8 4-7 11-11 14C-15 16-18 14-19 9Z'); g.fillStyle = '#fff6e2'; g.fill(o); grain(g, o, 23, '#c99a55', '#ffffff', 2000); g.strokeStyle = '#c99a5588'; g.lineWidth = 1; g.stroke(new Path2D('M-12-5L-7 1M-3-11L-1-4M8-11L6-4M15-5L11 0')); }, // vanilkový rohlíček
+  g => { const o = new Path2D('M0 20C-28 2-23-19-10-18C-4-18-1-14 0-10C1-14 4-18 10-18C23-19 28 2 0 20Z'), i = new Path2D('M0 14.500C-21 0-17-14-9.500-13.500C-4-13 0-9 0-4.500C0-9 4-13 9.500-13.500C17-14 21 0 0 14.500Z'); g.fillStyle = '#98501c'; g.fill(o); grain(g, o, 22, '#4b2208', '#cf8241', 2200); g.strokeStyle = '#fffaf0'; g.lineWidth = 2; g.stroke(i); g.fillStyle = '#ffd75e'; for (const [x, y] of [[-5, -4], [5, -4], [0, 4]]) { g.beginPath(); g.arc(x, y, 2, 0, TAU); g.fill(); } }, // perníkové srdce
+  g => { const o = new Path2D('M0-22L12-7H7L17 6H11L20 18H-20L-11 6H-17L-7-7H-12Z'); g.lineJoin = 'round'; g.strokeStyle = '#fffaf0'; g.lineWidth = 3.4; g.stroke(o); g.fillStyle = '#17a457'; g.fill(o); grain(g, o, 22, '#04522a', '#7be08f', 2200); for (const [x, y, c] of [[0, -11, '#ffd75e'], [-5, 0, '#ff5a48'], [6, 2, '#ffd75e'], [-9, 13, '#ffd75e'], [1, 11, '#ff5a48'], [11, 14, '#fff3c0']]) { g.fillStyle = c; g.beginPath(); g.arc(x, y, 2.1, 0, TAU); g.fill(); } }, // stromeček
+  g => { const q = (r, i) => { let d = ''; for (let n = 0; n < 10; n++) { const a = n / 10 * TAU, z = n % 2 ? i : r; d += `${n ? 'L' : 'M'}${(Math.sin(a) * z).toFixed(2)} ${(1.5 - Math.cos(a) * z).toFixed(2)}`; } return new Path2D(d + 'Z'); }, o = q(22, 12.5); g.lineJoin = 'round'; g.strokeStyle = '#2ba3df'; g.lineWidth = 3; g.fillStyle = '#2ba3df'; g.fill(o); g.stroke(o); grain(g, o, 22, '#0a4f86', '#a6e4ff', 2200); g.strokeStyle = '#fffaf0'; g.lineWidth = 1.8; g.stroke(q(15, 8)); }, // modrá hvězda
+  g => { g.fillStyle = '#ffd75e'; const w = new Path2D('M-10-4L-23-12L-21-2L-24 9L-10 4ZM10-4L23-12L21-2L24 9L10 4Z'); g.fill(w); grain(g, w, 24, '#b56b0c', '#fff3c0', 1400); const o = new Path2D('M-14 0A14 13 0 1 0 14 0A14 13 0 1 0-14 0Z'); g.fillStyle = '#a035c8'; g.fill(o); g.save(); g.clip(o); g.strokeStyle = '#fbe6ff'; g.lineWidth = 3.6; for (const x of [-12, -1, 10]) { g.beginPath(); g.moveTo(x - 5, 15); g.quadraticCurveTo(x + 5, 0, x + 3, -15); g.stroke(); } g.restore(); grain(g, o, 15, '#4c1066', '#e59bff', 1100); }, // bonbon
+];
+
+/* ---------- sáňkařský kopec, počátek dole uprostřed na sněhu ---------- */
+const HILL = {
+  pine: [84, 122, g => {
+    g.fillStyle = '#14856755'; g.beginPath(); g.ellipse(12, 0, 34, 7, 0, 0, TAU); g.fill(); g.fillStyle = '#6b3710'; g.fillRect(-6, -14, 12, 16); g.fillStyle = '#4a2408'; g.fillRect(1, -14, 5, 16);
+    for (const [y, w, h] of [[-12, 34, 46], [-40, 28, 42], [-66, 21, 40]]) { const o = new Path2D(`M0 ${y - h}L${w} ${y}L${w * .5} ${y - 5}L0 ${y + 3}L${-w * .5} ${y - 5}L${-w} ${y}Z`); g.fillStyle = '#0b8a43'; g.fill(o); g.fillStyle = '#045a2a'; g.fill(new Path2D(`M0 ${y - h}L${w} ${y}L${w * .5} ${y - 5}L0 ${y + 3}Z`)); g.fillStyle = '#fffaf0'; g.fill(new Path2D(`M0 ${y - h - 1}L${w * .42} ${y - h * .56}L${w * .16} ${y - h * .62}L0 ${y - h * .5}L${-w * .2} ${y - h * .64}L${-w * .42} ${y - h * .54}Z`)); g.save(); g.translate(0, y - h / 2); grain(g, new Path2D(`M0 ${-h / 2}L${w} ${h / 2}H${-w}Z`), w, '#02331a', '#35ad58', 500); g.restore(); }
+  }],
+  man: [70, 92, g => {
+    g.fillStyle = '#14856755'; g.beginPath(); g.ellipse(9, 0, 28, 6, 0, 0, TAU); g.fill();
+    g.strokeStyle = '#6b3710'; g.lineWidth = 2.6; g.lineCap = 'round'; g.stroke(new Path2D('M-15-38L-31-49M-27-46L-28-53M15-38L31-51M27-47L32-44'));
+    for (const [y, r] of [[-18, 21], [-46, 15.5], [-66, 11.5]]) { const o = new Path2D(); o.arc(0, 0, r, 0, TAU); g.save(); g.translate(0, y); g.fillStyle = '#fffdf6'; g.fill(o); grain(g, o, r, '#3fae9a', '#fff', 1300); g.strokeStyle = '#2f9d8a'; g.lineWidth = 1; g.stroke(o); g.restore(); }
+    g.fillStyle = '#d3180f'; g.fill(new Path2D('M-12-58C-5-54 5-54 12-58L13-53C5-49-5-49-13-53Z')); g.fill(new Path2D('M4-54L12-38L6-36L1-52Z')); g.fillStyle = '#04331b'; g.fillRect(-13, -76, 26, 4); g.fillRect(-8.5, -89, 17, 14); g.fillStyle = '#f4b02b'; g.fillRect(-8.5, -79, 17, 3);
+    g.fillStyle = '#1c1d24'; for (const [x, y] of [[-4, -69], [4, -69], [0, -46], [0, -39]]) { g.beginPath(); g.arc(x, y, 1.7, 0, TAU); g.fill(); } g.fillStyle = '#ff7a1a'; g.fill(new Path2D('M-1-67L11-63L0-62Z'));
+  }],
+  stone: [70, 48, g => {
+    g.fillStyle = '#14856755'; g.beginPath(); g.ellipse(7, 0, 31, 6, 0, 0, TAU); g.fill(); const o = new Path2D('M-28 0L-24-19L-8-33L12-31L26-16L29 0Z'); g.fillStyle = '#7d8794'; g.fill(o); g.fillStyle = '#525b68'; g.fill(new Path2D('M12-31L26-16L29 0H6L2-16Z')); g.save(); g.translate(0, -16); grain(g, new Path2D('M-28 16L-24-3L-8-17L12-15L26 0L29 16Z'), 28, '#2c333d', '#c3ccd6', 900); g.restore();
+    g.fillStyle = '#fffdf6'; g.fill(new Path2D('M-24-18L-8-34L12-32L26-16C20-20 17-13 11-18C6-23 2-15-4-19C-11-24-16-13-24-18Z'));
+  }],
+  bone: [56, 40, g => { g.translate(0, -20); g.rotate(-.5); boneArt(g, '#fffaf0', '#c9a467', '#a5601c'); }],
+  gold: [56, 40, g => { g.translate(0, -20); g.rotate(-.5); boneArt(g, '#ffcf3f', '#b56b0c', '#8a4b06'); }],
+};
+function boneArt(g, base, shade, edge) {
+  const o = new Path2D('M-11-5.500H11C10-15 21-15 21-7C26-6 26 6 21 7C21 15 10 15 11 5.500H-11C-10 15-21 15-21 7C-26 6-26-6-21-7C-21-15-10-15-11-5.500Z');
+  g.lineJoin = 'round'; g.strokeStyle = edge; g.lineWidth = 3; g.stroke(o); g.fillStyle = base; g.fill(o); grain(g, o, 23, shade, '#fff', 1500);
+}
+let sledArt;
+function sledFront(g) { // červený předek saní se zlatým lemem, počátek na sněhu
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const s of [-1, 1]) { const o = new Path2D(`M${s * 33} 0C${s * 41}-2 ${s * 45}-16 ${s * 45}-32C${s * 45}-44 ${s * 56}-45 ${s * 56}-36C${s * 56}-31 ${s * 51}-31 ${s * 51}-35`); g.strokeStyle = '#6b3710'; g.lineWidth = 6.5; g.stroke(o); g.strokeStyle = '#d98a2b'; g.lineWidth = 3.6; g.stroke(o); } // skluznice
+  const o = new Path2D('M-46-47C-20-38 20-38 46-47C49-26 42-10 29-6C11-1-11-1-29-6C-42-10-49-26-46-47Z');
+  g.fillStyle = '#e3170c'; g.fill(o); g.save(); g.translate(0, -26); grain(g, new Path2D('M-46-21C-20-12 20-12 46-21C49 0 42 16 29 20C11 25-11 25-29 20C-42 16-49 0-46-21Z'), 47, '#6d0508', '#ff6a4a', 5200); g.restore();
+  g.strokeStyle = '#8a4b06'; g.lineWidth = 5; g.stroke(o); g.strokeStyle = '#f4b02b'; g.lineWidth = 3; g.stroke(o); g.strokeStyle = '#ffe9a0'; g.lineWidth = 1; g.stroke(new Path2D('M-45-47C-20-39 20-39 44-47'));
+  g.save(); g.translate(0, -21); starArt(g, 11); g.restore();
+}
+function sledge(g, frame, t, lean, bump) { // lean = −1…1 zatáčení, bump = 1→0 po nárazu
+  sledArt ??= sprite4(130, 66, 65, 58, sledFront);
+  const i = Math.floor(t * 20) % NOX.n, s = NOX.s, jolt = Math.sin(t * 23) * .7;
+  g.save(); g.fillStyle = '#0b5a45'; g.globalAlpha *= .3; g.beginPath(); g.ellipse(4, 1, 54, 7, 0, 0, TAU); g.fill(); g.restore();
+  g.save(); g.translate(0, jolt - Math.abs(Math.sin(bump * 9)) * 13 * bump); g.rotate(lean * .16 + Math.sin(bump * 16) * .3 * bump);
+  g.fillStyle = '#5b2c0a'; g.fill(new Path2D('M-46-46C-47-62-40-68-30-68H30C40-68 47-62 46-46Z')); g.fillStyle = '#8a4b1a'; g.fill(new Path2D('M-42-46C-43-60-37-64-29-64H29C37-64 43-60 42-46Z')); // opěradlo
+  g.save(); g.translate(0, -46); g.rotate(-lean * .09); g.beginPath(); g.rect(-43, -240, 100, 262); g.clip(); g.drawImage(frame(i, true), (NOX.x - 326) * s, -392 * s, NOX.w * s, NOX.h * s); g.restore();
+  g.drawImage(sledArt, -65, -58, 130, 66); g.restore();
 }
 
 /* ---------- obrázky pro sudoku a pexeso ---------- */
