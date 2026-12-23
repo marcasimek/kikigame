@@ -68,13 +68,11 @@ function tap(i) {
 }
 
 /* ---------- přepínání obrazovek ---------- */
-let from = '50% 50%', leave = null; const backs = {};
+let from = '50% 50%', leave = null;
 function show(node, green) {
   leave?.(); leave = null;
   $('screen').className = green ? 'green' : '';
-  const k = `${innerWidth}x${innerHeight}`; if (backs.k !== k) Object.assign(backs, { k, green: null, red: null }); // společná papírová krajina
-  const back = green ? backs.green ??= scenery(innerWidth, innerHeight) : backs.red ??= scenery(innerWidth, innerHeight, .88, '#cf120c', '#8c0a08'); back.className = 'back-scene';
-  $('screen').replaceChildren(back, node);
+  $('screen').replaceChildren(node);
 }
 function closeScreen() {
   const s = $('screen'), end = () => { leave?.(); leave = null; s.close(); s.replaceChildren(); refresh(); };
@@ -93,7 +91,7 @@ function showIntro(i) {
   });
   box.querySelector('.big').onclick = () => { ding(660); play(i); };
   box.querySelector('.quiet').onclick = closeScreen;
-  show(box, true);
+  show(box);
 }
 
 function play(i) {
@@ -144,9 +142,12 @@ function showWin(i, fresh) {
 }
 
 /* ---------- start ---------- */
-const speckle = (n, col) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 400; g.fillStyle = col; for (let i = 0; i < n; i++) g.fillRect(rnd() * 400, rnd() * 400, 1.7, 1.7); return `url(${c.toDataURL()}) 0 0/200px`; };
-document.documentElement.style.setProperty('--grain', speckle(9000, '#00000038')); // tmavé zrno na barevném papíru
-document.documentElement.style.setProperty('--fleck', speckle(2600, '#14d3a47a')); // tyrkysové zrno na krémovém papíru
+document.documentElement.style.setProperty('--grain', (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 400;
+  const g = c.getContext('2d'); g.fillStyle = '#00000038';
+  for (let i = 0; i < 9000; i++) g.fillRect(rnd() * 400, rnd() * 400, 1.6, 1.6);
+  return `url(${c.toDataURL()}) 0 0/200px`;
+})());
 function layout() {
   dpr = Math.min(3, devicePixelRatio || 1);
   u = Math.min(innerWidth / 400, innerHeight / 775);
