@@ -68,11 +68,13 @@ function tap(i) {
 }
 
 /* ---------- přepínání obrazovek ---------- */
-let from = '50% 50%', leave = null;
+let from = '50% 50%', leave = null; const backs = {};
 function show(node, green) {
   leave?.(); leave = null;
   $('screen').className = green ? 'green' : '';
-  $('screen').replaceChildren(node);
+  const k = `${innerWidth}x${innerHeight}`; if (backs.k !== k) Object.assign(backs, { k, green: null, red: null }); // společná papírová krajina
+  const back = green ? backs.green ??= scenery(innerWidth, innerHeight) : backs.red ??= scenery(innerWidth, innerHeight, .88, '#cf120c', '#8c0a08'); back.className = 'back-scene';
+  $('screen').replaceChildren(back, node);
 }
 function closeScreen() {
   const s = $('screen'), end = () => { leave?.(); leave = null; s.close(); s.replaceChildren(); refresh(); };
@@ -83,7 +85,7 @@ function closeScreen() {
 $('screen').addEventListener('cancel', e => { e.preventDefault(); closeScreen(); });
 
 function showIntro(i) {
-  const day = DAYS[i], box = el('div', 'intro', `<time>${day.date}</time><h1>${day.game}</h1><p>${day.how}</p><div class="prizes"></div><p class="once">Máš jeden pokus. Hraje se o minuty škrabkání a masáže.</p><button class="big">Hrát</button><button class="quiet">Zpět na stromek</button>`);
+  const day = DAYS[i], box = el('div', 'intro', `<time>${day.date}</time><h1>${day.game}</h1><p>${day.how}</p><div class="prizes"></div><p class="once">Máš jeden pokus. Hraje se o minuty škrabkání nebo masáže.</p><button class="big">Hrát</button><button class="quiet">Zpět na stromek</button>`);
   [[5, 'za dohrání'], [10, mark(day, day.marks[0])], [15, mark(day, day.marks[1])]].forEach(([n, text]) => {
     const d = el('div'), c = el('canvas'), g = c.getContext('2d');
     c.width = 252; c.height = 300; g.scale(3, 3); g.translate(42, 64); ball(g, 32, GOLD, n, '#4a2203');
@@ -91,7 +93,7 @@ function showIntro(i) {
   });
   box.querySelector('.big').onclick = () => { ding(660); play(i); };
   box.querySelector('.quiet').onclick = closeScreen;
-  show(box);
+  show(box, true);
 }
 
 function play(i) {
@@ -124,7 +126,7 @@ function showWin(i, fresh) {
   const day = DAYS[i], r = store.all[i], last = i === DAYS.length - 1;
   const total = Object.values(store.all).reduce((a, x) => a + x.min, 0);
   const box = el('div', 'win', `<canvas id="snow"></canvas><div class="frame${day.wide ? ' wide' : ''}"><img alt="Naše fotka"><i></i><canvas></canvas></div>
-    <div><h2>${fresh ? 'Vyhráváš' : 'Vyhráno'} ${r.min} minut</h2><p class="what">škrabkání a masáže</p><p>${result(day, r.v)}${last || !fresh ? `, celkem máš ${total} minut` : ''}</p></div><button class="big">Zpět na stromek</button>`);
+    <div><h2>${fresh ? 'Vyhráváš' : 'Vyhráno'} ${r.min} minut</h2><p class="what">škrabkání nebo masáže</p><p>${result(day, r.v)}${last || !fresh ? `, celkem máš ${total} minut` : ''}</p></div><button class="big">Zpět na stromek</button>`);
   box.querySelector('img').src = photoOf(day);
   if (TEST) {
     const again = el('button', 'quiet', 'Hrát znovu (jen test)');
@@ -142,12 +144,9 @@ function showWin(i, fresh) {
 }
 
 /* ---------- start ---------- */
-document.documentElement.style.setProperty('--grain', (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 400;
-  const g = c.getContext('2d'); g.fillStyle = '#00000038';
-  for (let i = 0; i < 9000; i++) g.fillRect(rnd() * 400, rnd() * 400, 1.6, 1.6);
-  return `url(${c.toDataURL()}) 0 0/200px`;
-})());
+const speckle = (n, col) => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 400; g.fillStyle = col; for (let i = 0; i < n; i++) g.fillRect(rnd() * 400, rnd() * 400, 1.7, 1.7); return `url(${c.toDataURL()}) 0 0/200px`; };
+document.documentElement.style.setProperty('--grain', speckle(9000, '#00000038')); // tmavé zrno na barevném papíru
+document.documentElement.style.setProperty('--fleck', speckle(2600, '#14d3a47a')); // tyrkysové zrno na krémovém papíru
 function layout() {
   dpr = Math.min(3, devicePixelRatio || 1);
   u = Math.min(innerWidth / 400, innerHeight / 775);

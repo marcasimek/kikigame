@@ -50,6 +50,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 #screen::backdrop { background: none; }
 :is(html, body):has(#screen[open]) { background: var(--red); } :is(html, body):has(#screen.green[open]) { background: var(--green); } /* pruh pod stránkou v iOS má barvu obrazovky */
 #screen > div { position: absolute; inset: 0; }
+.back-scene { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .big { min-height: 58px; padding: 10px 46px 14px; border-radius: 99px; background: var(--cream); color: var(--ink); font-size: 28px; line-height: 1.1; }
 .big:active { transform: scale(.97); }
 .quiet { min-height: 48px; padding: 8px 24px; font-size: 20px; }
@@ -70,7 +71,7 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .bar svg { display: block; margin: auto; }
 .bar output { min-width: 3.4em; text-align: right; font: 700 24px/1 var(--plain); font-variant-numeric: tabular-nums; }
 .field { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; min-height: 0; }
-.sheet { position: relative; border-radius: 6px; box-shadow: 0 12px 0 -4px #0000003d; }
+.sheet { position: relative; border-radius: 6px; box-shadow: -9px 11px 0 -2px #01301bb0; }
 
 /* výhra s fotkou */
 .win { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: var(--top) 18px var(--bottom); text-align: center; }
@@ -97,21 +98,21 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .grid { display: grid; position: absolute; inset: 0; }
 .photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
 .sud .photo { object-position: 50% 0; } /* čtverec ukáže horní část fotky, kde jsou obličeje */
-.sud button { background: var(--cream); display: grid; place-items: center; border: 1px solid #0a7d5f55; border-radius: 0; transition: transform .5s, opacity .5s; }
-.sud button.given { background: #e5e9bd; }
+.sud button { background: var(--fleck), var(--cream); display: grid; place-items: center; border: 1px solid #0a7d5f55; border-radius: 0; transition: transform .5s, opacity .5s; }
+.sud button.given { background: var(--fleck), #d5eec9; }
 .sud button.r { border-right: 3px solid #0a6b48; } .sud button.b { border-bottom: 3px solid #0a6b48; }
 .sud button.pick { background: #ffd873; }
 .sud button.bad { background: #ff9c86; }
 .sud button.gone { transform: scale(.2) rotate(40deg); opacity: 0; }
 .sud svg, .keys svg { width: 74%; height: 74%; pointer-events: none; }
 .keys { display: flex; gap: 6px; }
-.keys button { width: 47px; height: 54px; display: grid; place-items: center; background: var(--cream); border-radius: 10px; }
+.keys button { width: 47px; height: 54px; display: grid; place-items: center; background: var(--fleck), var(--cream); border-radius: 10px; }
 .mem { gap: 0; } /* karty zakrývají celou fotku, odkryje se až po nalezení dvojice */
 .mem button { position: relative; perspective: 500px; background: var(--pine); transition: transform .45s .25s, opacity .45s .25s; }
 .mem button span { position: absolute; inset: 2px; border-radius: 7px; display: grid; place-items: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .28s; }
-.mem .back { background: var(--red); box-shadow: inset 0 0 0 4px var(--cream), inset 0 0 0 6px var(--red); color: var(--gold); }
+.mem .back { background: var(--grain), var(--red); box-shadow: inset 0 0 0 4px var(--cream), inset 0 0 0 6px var(--red); color: var(--gold); }
 .mem .back svg { width: 52%; }
-.mem .front { background: var(--cream); transform: rotateY(180deg); }
+.mem .front { background: var(--fleck), var(--cream); transform: rotateY(180deg); }
 .mem .front svg { width: 72%; }
 .mem .up .back { transform: rotateY(180deg); } .mem .up .front { transform: rotateY(360deg); }
 .mem .gone { transform: scale(.3); opacity: 0; pointer-events: none; }
@@ -123,15 +124,15 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 .bulbs i { width: 20px; height: 26px; border-radius: 50% 50% 46% 46%; background: #ffdf6b; box-shadow: 0 0 14px #ffc93c; border-top: 6px solid #a35a06; transition: .4s; }
 .bulbs i.off { background: #0b3a23; box-shadow: none; }
 .slots { display: flex; gap: 7px; }
-.slots b { width: 42px; height: 52px; display: grid; place-items: center; font: 700 25px/1 var(--plain); color: var(--ink); background: var(--cream); border-radius: 7px; }
+.slots b { width: 42px; height: 52px; display: grid; place-items: center; font: 700 25px/1 var(--plain); color: var(--ink); background: var(--fleck), var(--cream); border-radius: 7px; }
 .slots b.miss { color: var(--red); }
 .abc { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; width: min(100vw - 20px, 430px); }
-.abc button { height: min(46px, 6.1dvh); border-radius: 8px; background: #0c7a4a; font: 600 20px/1 var(--plain); }
+.abc button { height: min(46px, 6.1dvh); border-radius: 8px; background: var(--grain), #077f5b; font: 600 20px/1 var(--plain); }
 .abc button.yes { background: var(--gold); color: #3a1a02; } .abc button.no { background: #033a20; color: #fbf3cf59; }
 
 /* tango */
 .tango .photo { object-position: 50% 0; }
-.tango button { position: relative; background: var(--cream); border: 1px solid #0a7d5f55; transition: transform .5s, opacity .5s; }
+.tango button { position: relative; background: var(--fleck), var(--cream); border: 1px solid #0a7d5f55; transition: transform .5s, opacity .5s; }
 .tango button.bite { background: #ffe09a; } .tango button.poop { background: #a9ecd8; }
 .tango button.bite.given { background: #f3bf52; } .tango button.poop.given { background: #57cfae; }
 .tango button.bad { box-shadow: inset 0 0 0 4px #e0281b; }
@@ -161,9 +162,8 @@ button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @media (prefers-reduced-motion: reduce) { .art, .halo { animation: none !important; } }
 
 /* úvodní heslo */
-#lock { position: fixed; inset: 0; z-index: 9; padding-bottom: 36dvh; /* tlačítko zůstane nad klávesnicí */ background: var(--grain, none), var(--red); }
+#lock { position: fixed; inset: 0; z-index: 9; padding-bottom: 36dvh; /* tlačítko zůstane nad klávesnicí */ background: var(--grain, none), var(--green); }
 #lock[hidden] { display: none; }
-html:has(#lock:not([hidden])), body:has(#lock:not([hidden])) { background: var(--red); }
 #lock label { font-size: 21px; margin-bottom: 14px; }
 #lock input { width: min(270px, 74vw); height: 62px; padding: 0 16px 4px; border: 0; border-radius: 16px; background: var(--cream); color: var(--ink); font: 700 26px/1 var(--plain); text-align: center; -webkit-user-select: text; user-select: text; touch-action: auto; }
 #lock input:focus { outline: 4px solid var(--gold); }
@@ -174,3 +174,5 @@ html:has(#lock:not([hidden])), body:has(#lock:not([hidden])) { background: var(-
 .sweets { overflow: hidden; } .sweets canvas { position: absolute; inset: 0; width: 100%; height: 100%; } .sweets .photo { object-position: 50% 100%; }
 .timebar { width: min(100vw - 40px, 420px); height: 7px; border-radius: 4px; background: #01301b; overflow: hidden; } .timebar i { display: block; height: 100%; border-radius: 4px; background: #f4b02b; transform-origin: 0 50%; }
 .note { min-height: 40px; margin: 0; font-size: 19px; text-align: center; } .big-note { font-size: 31px; }
+#screen:has(.abc) .back-scene { transform: translateY(12%); } /* pod klávesnicí zůstane klid */
+.win .quiet { background: var(--pine); border-radius: 99px; }

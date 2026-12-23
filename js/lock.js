@@ -20,7 +20,8 @@
   const ask = () => { form.hidden = false; };
   form.onsubmit = async e => {
     e.preventDefault(); if (button.disabled) return;
-    const word = input.value.toLowerCase().replace(/[\s.\-/]/g, ''); if (!word) return;
+    const word = input.value.toLowerCase().replace(/[\s.,\-/]/g, '').replace(/^(\d{4})20(\d\d)$/, '$1$2'); // datum jde napsat s tečkami i s celým rokem
+    if (!word) return;
     button.disabled = true; button.textContent = 'Otevírám'; note.textContent = ''; input.blur();
     let d; try { d = await file; } catch { note.textContent = 'Nejde načíst. Zkontroluj internet a otevři hru znovu.'; button.disabled = false; button.textContent = 'Otevřít'; return; }
     try {
@@ -30,7 +31,7 @@
       try { localStorage.setItem(KEY, btoa(String.fromCharCode(...raw))); } catch {} // příště už se heslo nezadává
       await start(data);
     } catch {
-      note.textContent = 'Tohle heslo to není, zkus to znovu.'; button.disabled = false; button.textContent = 'Otevřít'; input.value = '';
+      note.textContent = 'Tohle to není, zkus to znovu.'; button.disabled = false; button.textContent = 'Otevřít'; input.value = '';
       form.classList.remove('wrong'); form.getBoundingClientRect(); form.classList.add('wrong');
     }
   };

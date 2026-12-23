@@ -1,5 +1,5 @@
 {
-  "name": "Vánoce pro Kiku", "short_name": "Vánoce", "lang": "cs",
+  "name": "Vánoce", "short_name": "Vánoce", "lang": "cs",
   "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
   "background_color": "#04522a", "theme_color": "#04522a",
   "icons": [

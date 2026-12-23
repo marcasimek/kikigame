@@ -21,17 +21,7 @@ const GAMES = {
     const gold = sprite(72, 80, 36, 46, gi, x => { giftBox(x, ['#ffd75e', '#d98a12', '#fff7da']); giftLid(x, ['#ffd75e', '#d98a12', '#fff7da']); });
     const lump = sprite(72, 80, 36, 46, gi, coal);
     const big = WRAP[0];
-    // Krajina
-    const bg = document.createElement('canvas'); bg.width = c.width; bg.height = c.height;
-    const b = bg.getContext('2d'); b.scale(c.width / W, c.width / W);
-    b.fillStyle = '#04522a'; b.fillRect(0, 0, W, H);
-    for (let i = 0; i < 9000; i++) { b.fillStyle = '#012c18'; b.globalAlpha = Math.random(); b.fillRect(Math.random() * W, Math.pow(Math.random(), .6) * H, 1.2, 1.2); }
-    b.globalAlpha = 1;
-    const hill = (y, a, col, ph) => { b.fillStyle = col; b.beginPath(); b.moveTo(0, H); for (let x = 0; x <= W + 6; x += 6) b.lineTo(x, y + Math.sin(x / 74 + ph) * a); b.lineTo(W, H); b.fill(); };
-    hill(H * .66, 16, '#077f5b', 1);
-    for (let i = 0; i < 9; i++) { const x = (i + .3 + Math.random() * .4) * W / 9, s = 26 + Math.random() * 26, y = H * .73; b.fillStyle = '#033a1d'; b.beginPath(); b.moveTo(x, y - s * 1.7); b.lineTo(x + s * .55, y + 14); b.lineTo(x - s * .55, y + 14); b.fill(); }
-    hill(H * .73, 13, '#14d3a4', 2.6); hill(H * .78, 9, '#fbf3cf', .3);
-    for (let i = 0; i < 6000; i++) { const y = H * .77 + Math.random() * H * .23; b.fillStyle = Math.random() < .5 ? '#14d3a4' : '#e9dfae'; b.globalAlpha = .7 * Math.pow(1 - (y - H * .77) / (H * .23), 1.5); b.fillRect(Math.random() * W, y, 1.3, 1.3); }
+    const bg = scenery(W, H, .64);
 
     const barY = api.box.querySelector('.bar').getBoundingClientRect().bottom + 6, LEN = 60, items = [], texts = [];
     let deck = [], x = W / 2, goal = x, lean = 0, squash = 0, clock = 0, t = 0, next = .5, score = 0, lastX = W / 2, present = null, ended = false;
@@ -282,7 +272,7 @@ const GAMES = {
 
   /* ----- 31. ohňostroj ----- */
   rockets(box, api) {
-    const c = el('canvas', 'cover'), pad = el('div', 'pad'), fx = sparks(), g = fit(c), sky = nightSky(c); box.append(c, pad);
+    const c = el('canvas', 'cover'), pad = el('div', 'pad'), fx = sparks(), g = fit(c), sky = scenery(innerWidth, innerHeight, .84); box.append(c, pad);
     api.onStop(loop(dt => { g.drawImage(sky, 0, 0, innerWidth, innerHeight); fx.draw(g, dt); }));
     let next = 1;
     const boom = (x, y, col, big = 1) => { fx.burst(x, y, 70 * big, 270 * big, [col]); fx.burst(x, y, 30 * big, 130 * big, ['#fff3c0', '#ffd75e']); };
@@ -308,22 +298,24 @@ const GAMES = {
     let dog = null; const pic = new Image(); pic.onload = () => { dog = noxFrames(pic); }; pic.src = (window.PHOTOS && PHOTOS.nox) || 'photos/nox.webp';
     const art = Object.fromEntries(Object.entries(HILL).map(([n, [w, h, f]]) => { const e = document.createElement('canvas'), x = e.getContext('2d'), z = k * 3; e.width = w * z; e.height = (h + 10) * z; x.scale(z, z); x.translate(w / 2, h); f(x); return [n, { e, w: w * k, h: (h + 10) * k, oy: h * k }]; }));
     const barY = api.box.querySelector('.bar').getBoundingClientRect().bottom + 6, top = barY + 16, TH = Math.ceil(H * .9), snow = document.createElement('canvas'), sg = snow.getContext('2d'); snow.width = W * 2; snow.height = TH * 2; sg.scale(2, 2);
-    sg.fillStyle = '#fbf3cf'; sg.fillRect(0, 0, W, TH); for (let i = 0; i < 5200; i++) { const x = Math.random() * W, e = Math.abs(x / W - .5) * 2; sg.fillStyle = Math.random() < .5 ? '#14d3a4' : '#d9cc97'; sg.globalAlpha = .12 + .6 * e * e * Math.random(); sg.fillRect(x, Math.random() * TH, 1.3, 1.3); }
-    for (let i = 0; i < 26; i++) { const x = Math.random() * W, y = 20 + Math.random() * (TH - 40), w = 14 + Math.random() * 26; sg.globalAlpha = .5; sg.strokeStyle = '#8fe0c6'; sg.lineWidth = 2; sg.lineCap = 'round'; sg.beginPath(); sg.moveTo(x, y); sg.quadraticCurveTo(x + w / 2, y - 6, x + w, y); sg.stroke(); } // závěje
-    const wood = document.createElement('canvas'), wg = wood.getContext('2d'); wood.width = W * 2; wood.height = (top + 34) * 2; wg.scale(2, 2); wg.fillStyle = '#04522a'; wg.fillRect(0, 0, W, top + 16); for (const [n, y, col] of [[13, top + 12, '#076b38'], [11, top + 26, '#033a1d']]) for (let i = 0; i <= n; i++) { const x = (i + (n % 2 ? .1 : .6) + Math.random() * .3) * W / n, w = W / n * .72, h = 34 + Math.random() * 18; wg.fillStyle = col; wg.beginPath(); wg.moveTo(x, y - h); wg.lineTo(x + w, y); wg.lineTo(x - w, y); wg.fill(); } // les nahoře na kopci
-    let x = W / 2, goal = x, lean = 0, t = 0, clock = 0, dist = 0, next = 0, seg = 0, path = W / 2, side = 0, slow = 1, safe = 0, bump = 0, score = 0, gate = null, ended = false, grab = null; const SEG = H * .42, lo = 52 * k, hi = W - 52 * k;
+    const P = TH / 6, piste = d => { const p = new Path2D(), L = []; for (let n = 0; n < 6; n++) L.push([6, n * P], [27, (n + .82) * P], [13, (n + .8) * P], [6, (n + 1) * P]); L.forEach(([X, Y], n) => p[n ? 'lineTo' : 'moveTo'](X + d, Y)); L.reverse().forEach(([X, Y]) => p.lineTo(W - X - d, Y)); p.closePath(); return p; }; // vystřižený okraj jako patra stromku
+    sg.fillStyle = '#04522a'; sg.fillRect(0, 0, W, TH); for (const [d, col] of [[0, '#077f5b'], [6, '#14d3a4'], [15, '#fbf3cf']]) { sg.fillStyle = col; sg.fill(piste(d)); }
+    sg.save(); sg.clip(piste(15)); for (let i = 0; i < 15000; i++) { const X = Math.random() * W, e = Math.min(X, W - X) - 28; if (Math.random() < .04 + .85 * Math.pow(Math.max(0, 1 - Math.max(0, e) / 74), 1.8)) { sg.fillStyle = '#14d3a4'; sg.fillRect(X, Math.random() * TH, 1.1, 1.1); } } sg.restore();
+    const wood = document.createElement('canvas'), wg = wood.getContext('2d'); wood.width = W * 2; wood.height = (top + 40) * 2; wg.scale(2, 2); wg.fillStyle = '#04522a'; wg.fillRect(0, 0, W, top + 8); wg.fillStyle = '#012c18'; for (let i = 0; i < 2600; i++) wg.fillRect(Math.random() * W, Math.random() * (top + 8), 1.1, 1.1);
+    for (const [d, col] of [[13, '#077f5b'], [0, '#04522a']]) { wg.fillStyle = col; wg.beginPath(); wg.moveTo(0, top - 4); for (let i = 0; i < 9; i++) { wg.lineTo((i + .5) * W / 9, top + 12 + d + (i % 2) * 7); wg.lineTo((i + 1) * W / 9, top - 1 + d); } wg.lineTo(W, top - 4); wg.fill(); } // horní vrstva papíru
+    let x = W / 2, goal = x, lean = 0, t = 0, clock = 0, dist = 0, next = 0, seg = 0, path = W / 2, side = 0, slow = 1, safe = 0, bump = 0, score = 0, gate = null, ended = false, grab = null; const SEG = H * .42, lo = 66 * k, hi = W - 66 * k;
     c.style.touchAction = 'none'; c.onpointerdown = e => { grab = [e.clientX, goal]; try { c.setPointerCapture(e.pointerId); } catch {} }; c.onpointermove = e => { if (!grab) return; const w = grab[1] + (e.clientX - grab[0]) * 1.25; goal = Math.max(lo, Math.min(hi, w)); if (w !== goal) grab = [e.clientX, goal]; }; c.onpointerup = c.onpointercancel = () => { grab = null; }; // tah prstem kdekoli
     const add = (n, X, y, r) => items.push({ n, x: X, y, r, a: Math.random() * TAU });
     const row = () => { // úsek trati: kost leží vždy na průjezdné cestě a překážky stojí mimo ni
       const p = Math.min(1, t / LEN), y0 = H + 60, was = path; path = Math.max(lo + 8, Math.min(hi - 8, path + (Math.random() * 2 - 1) * W * .5)); seg++;
       add(seg % 8 === 0 ? 'gold' : 'bone', path, y0 + SEG, 0);
-      if (seg > 1) for (const [f, n] of [[.5, 1 + (Math.random() < p)], [1, Math.random() < .45 + p * .5 ? 1 : 0]]) for (let i = 0; i < n; i++) { const free = was + (path - was) * f; for (let z = 0; z < 12; z++) { const X = 24 * k + Math.random() * (W - 48 * k); if (Math.abs(X - free) < (f < 1 ? 92 : 84) * k || items.some(o => o.r && Math.abs(o.y - (y0 + SEG * f)) < 60 * k && Math.abs(o.x - X) < 66 * k)) continue; const m = pick(['pine', 'pine', 'man', 'stone']); add(m, X, y0 + SEG * f, m === 'pine' ? 17 : m === 'man' ? 20 : 25); break; } }
+      if (seg > 1) for (const [f, n] of [[.5, 1 + (Math.random() < p)], [1, Math.random() < .45 + p * .5 ? 1 : 0]]) for (let i = 0; i < n; i++) { const free = was + (path - was) * f; for (let z = 0; z < 12; z++) { const X = 58 * k + Math.random() * (W - 116 * k); if (Math.abs(X - free) < (f < 1 ? 92 : 84) * k || items.some(o => o.r && Math.abs(o.y - (y0 + SEG * f)) < 60 * k && Math.abs(o.x - X) < 66 * k)) continue; const m = pick(['pine', 'pine', 'man', 'stone']); add(m, X, y0 + SEG * f, m === 'pine' ? 17 : m === 'man' ? 20 : 25); break; } }
     };
     const step = dt => {
       t += dt; clock += dt; slow = Math.min(1, slow + dt * .9); safe = Math.max(0, safe - dt); bump = Math.max(0, bump - dt * 1.3);
       const v = H * (.42 + .4 * Math.min(1, t / LEN)) * slow * (gate?.done ? Math.max(0, 1 - gate.done * .8) : 1), d = v * dt; dist += d;
       if (t < LEN) { while (dist > next) { row(); next += SEG; } } else if (!gate) { const low = Math.max(H, ...items.map(o => o.y)); gate = { y: low + H * .3 }; }
-      while (dist > side) { for (const s of [0, 1]) if (Math.random() < .7) items.push({ n: 'pine', x: s ? W + 4 : -4, y: H + 110 + Math.random() * 40, r: 0, deco: 1, a: 0 }); side += H * .17; }
+      while (dist > side) { for (const s of [0, 1]) if (Math.random() < .7) items.push({ n: 'side', x: s ? W - 1 : 1, y: H + 110 + Math.random() * 40, r: 0, deco: 1, a: 0 }); side += H * .17; }
       if (gate?.done) goal = W / 2; const px = x; x += (goal - x) * Math.min(1, dt * 13); lean += (Math.max(-1, Math.min(1, (x - px) / Math.max(dt, .001) / 480)) - lean) * Math.min(1, dt * 10);
       trail.push({ x, y: ny }); for (const o of trail) o.y -= d; while (trail.length && trail[0].y < 0) trail.shift();
       for (let i = items.length - 1; i >= 0; i--) {
@@ -336,15 +328,15 @@ const GAMES = {
     };
     const draw = dt => {
       g.globalAlpha = 1; for (let y = -(dist % TH); y < H; y += TH) g.drawImage(snow, 0, y, W, TH);
-      g.lineCap = 'butt'; g.strokeStyle = '#8fdcc4'; g.lineWidth = 4 * k; for (const s of [-34, 34]) { g.beginPath(); trail.forEach((o, i) => i ? g.lineTo(o.x + s * k, o.y) : g.moveTo(o.x + s * k, o.y)); g.stroke(); }
+      g.lineCap = 'butt'; g.strokeStyle = '#14d3a4'; g.lineWidth = 4 * k; for (const s of [-33, 33]) { g.beginPath(); trail.forEach((o, i) => i ? g.lineTo(o.x + s * k, o.y) : g.moveTo(o.x + s * k, o.y)); g.stroke(); }
       const put = o => { const a = art[o.n]; g.save(); g.translate(o.x, o.y); if (o.fall) { g.globalAlpha = 1 - o.fall * .55; g.rotate(o.to * ease(o.fall) * 1.35); } else if (!o.r && !o.deco) g.translate(0, Math.sin(clock * 5 + o.a) * 3); g.drawImage(a.e, -a.w / 2, -a.oy, a.w, a.h); g.restore(); };
       const flag = () => { // cílová brána
-        const y = gate.y, h = 150 * k, z = 40 * k; for (const X of [14, W - 14]) { g.fillStyle = '#8a4b1a'; g.fillRect(X - 5, y - h, 10, h); g.fillStyle = '#5b2c0a'; g.fillRect(X + 1, y - h, 4, h); }
+        const y = gate.y, h = 150 * k, z = 40 * k; for (const X of [14, W - 14]) { g.fillStyle = '#f4b02b'; g.fillRect(X - 5, y - h, 10, h); g.fillStyle = '#a65f0b'; g.fillRect(X + 1, y - h, 4, h); }
         g.fillStyle = '#d3180f'; g.fillRect(8, y - h - 4, W - 16, z); g.fillStyle = '#8c0a08'; g.fillRect(8, y - h - 4 + z * .8, W - 16, z * .2); g.fillStyle = '#fbf3cf'; g.font = `${31 * k}px "Berkshire Swash", serif`; g.textAlign = 'center'; g.fillText('Cíl', W / 2, y - h + z * .6);
       };
       const all = items.map(o => [o.y, () => put(o)]); if (gate) all.push([gate.y, flag]);
       all.push([ny, () => { if (!dog) return; g.save(); g.translate(x, ny); g.scale(k * 1.08, k * 1.08); if (safe && !bump && Math.sin(clock * 40) > 0) g.globalAlpha = .55; sledge(g, dog, clock, lean, bump); g.restore(); }]); all.sort((a, b) => a[0] - b[0]).forEach(a => a[1]());
-      g.drawImage(wood, 0, 0, W, top + 34); g.lineCap = 'round'; g.lineWidth = 7; for (const [col, f] of [['#01301b', 1], ['#f4b02b', Math.max(0, 1 - t / LEN)]]) if (f) { g.strokeStyle = col; g.beginPath(); g.moveTo(20, barY); g.lineTo(20 + (W - 40) * f, barY); g.stroke(); }
+      g.drawImage(wood, 0, 0, W, top + 40); g.lineCap = 'round'; g.lineWidth = 7; for (const [col, f] of [['#01301b', 1], ['#f4b02b', Math.max(0, 1 - t / LEN)]]) if (f) { g.strokeStyle = col; g.beginPath(); g.moveTo(20, barY); g.lineTo(20 + (W - 40) * f, barY); g.stroke(); }
       fx.draw(g, dt); g.textAlign = 'center'; g.lineJoin = 'round'; g.font = `${34 * k}px "Berkshire Swash", serif`;
       for (let i = texts.length - 1; i >= 0; i--) { const s = texts[i]; s.life -= dt * 1.3; s.y -= 60 * dt; if (s.life <= 0) { texts.splice(i, 1); continue; } g.globalAlpha = Math.min(1, s.life * 2); g.lineWidth = 6; g.strokeStyle = '#fffaf0'; g.strokeText(s.s, s.x, s.y); g.fillStyle = s.c; g.fillText(s.s, s.x, s.y); } g.globalAlpha = 1;
     };
