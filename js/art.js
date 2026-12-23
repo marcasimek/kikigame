@@ -12,6 +12,7 @@ let seed = 24; // stálé semínko: kresba vypadá pokaždé stejně
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const R = (a, b) => a + rnd() * (b - a);
 let u, ox, oy, dpr;
+const SOFT = TEST; // měkké přechody místo teček, zatím jen v testovací verzi
 
 /* ---------- vánoční číslice: jeden tah šikmým perem ---------- */
 const DIGIT = {
@@ -54,6 +55,13 @@ function paintTree() {
   const L = -ox / u, T = -oy / u, W = innerWidth / u, H = innerHeight / u;
   seed = 24;
   const grain = (n, color, prob, size = [.5, 1.15]) => {
+    if (SOFT) { // hustota teček se spočítá v hrubé mřížce a roztáhne se, takže vznikne plynulý přechod; navrch jen náznak zrna
+      const q = 7, w = Math.ceil(W / q) + 1, h = Math.ceil(H / q) + 1, m = document.createElement('canvas'), mg = m.getContext('2d'), d = mg.createImageData(w, h), c3 = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16)), full = Math.min(1, n * .72 / (W * H)) * 1.15; m.width = w; m.height = h;
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) { d.data[i] = c3[0]; d.data[i + 1] = c3[1]; d.data[i + 2] = c3[2]; d.data[i + 3] = 255 * clamp(full * clamp(prob(L + (x - .5) * q, T + (y - .5) * q))); }
+      mg.putImageData(d, 0, 0); g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(m, L - q, T - q, w * q, h * q); g.globalAlpha = .22; g.fillStyle = color;
+      for (let i = 0; i < n * .5; i++) { const x = L + rnd() * W, y = T + rnd() * H, s = R(.4, .8); if (rnd() < prob(x, y)) g.fillRect(x, y, s, s); }
+      g.restore(); return;
+    }
     g.fillStyle = color;
     for (let i = 0; i < n; i++) {
       const x = L + rnd() * W, y = T + rnd() * H, s = R(size[0], size[1]);
@@ -66,8 +74,9 @@ function paintTree() {
   grain(N, '#012c18', (x, y) => .08 + .75 * clamp((y - 180) / 420));
   grain(N * .3, '#0c7a3e', (x, y) => .5 * clamp(1 - Math.hypot(x - 200, y - 124) / 330));
   // Zlatý prach kolem hvězdy
+  if (SOFT) { const f = g.createRadialGradient(200, 124, 20, 200, 124, 160); f.addColorStop(0, '#e0a020b0'); f.addColorStop(.45, '#c98f1c55'); f.addColorStop(1, '#c98f1c00'); g.fillStyle = f; g.fillRect(30, -40, 340, 330); }
   g.fillStyle = '#d99a1c';
-  for (let i = 0; i < 5200; i++) {
+  for (let i = 0; i < (SOFT ? 1100 : 5200); i++) {
     const a = rnd() * TAU, d = 34 + Math.pow(rnd(), 1.7) * 128, s = R(.5, 1.5);
     g.globalAlpha = clamp(1.15 - d / 165); g.fillRect(200 + Math.cos(a) * d, 124 + Math.sin(a) * d, s, s);
   }
@@ -110,6 +119,10 @@ function ball(g, r, [base, shade, light], n, numColor) {
   for (const [col, x, w] of cap) { g.fillStyle = col; g.fillRect(x * r, -r * 1.22, w * r + .2, r * .27); }
   g.save(); g.beginPath(); g.arc(0, 0, r, 0, TAU); g.clip();
   g.fillStyle = base; g.fillRect(-r, -r, 2 * r, 2 * r);
+  if (SOFT) { // totéž světlo a stín plynule
+    const f = g.createRadialGradient(-r * .38, -r * .42, 0, -r * .38, -r * .42, r * 1.62), hex = (c, a) => c + Math.round(a * 255).toString(16).padStart(2, '0');
+    f.addColorStop(0, hex(light, .62)); f.addColorStop(.34, hex(light, 0)); f.addColorStop(.341, hex(shade, 0)); for (const d of [.45, .55, .7, .85, 1]) f.addColorStop(d, hex(shade, Math.min(.92, Math.pow(clamp((d * 1.62 - .68) / .8), 1.3)))); g.fillStyle = f; g.fillRect(-r, -r, 2 * r, 2 * r); g.globalAlpha *= .2;
+  }
   // Tečkovaný stín vpravo dole a světlo vlevo nahoře
   for (let i = 0; i < 5200; i++) {
     const x = R(-1, 1), y = R(-1, 1), d = Math.hypot(x + .38, y + .42), q = rnd(), s = R(.45, 1);
@@ -174,17 +187,19 @@ function paintDay(n, i) {
 /* ---------- třpyt: zlatý prach se snáší z hvězdy, kolem padá papírový sníh ---------- */
 const GLINT = Array.from({ length: 90 }, () => ({ a: rnd() * TAU, d: R(44, 150), ph: rnd() * TAU, sp: R(.8, 2.4), r: R(.8, 2.1) }));
 const FALL = Array.from({ length: 60 }, () => ({ x: R(-1, 1), t: rnd(), v: R(.035, .075), ph: rnd() * TAU, r: R(.8, 2) }));
-const SNOW = Array.from({ length: 34 }, () => ({ x: rnd(), y: rnd(), v: R(8, 20), r: R(.8, 2.2), ph: rnd() * TAU }));
+const SNOW = Array.from({ length: 110 }, (_, i) => { const z = i < 60 ? 0 : i < 96 ? 1 : 2; return { x: rnd(), y: rnd(), z, v: [R(16, 28), R(30, 46), R(54, 78)][z], r: [R(1.3, 2.2), R(2.4, 3.8), R(5, 9)][z], a: [.75, .9, .5][z], sway: [8, 16, 26][z], ph: rnd() * TAU }; }); // tři vrstvy: daleko, uprostřed a blízko
+let flake;
+function drawFlake(g, x, y, r) { // měkká vločka: střed bílý, okraj se rozplývá
+  if (!flake) { flake = document.createElement('canvas'); flake.width = flake.height = 64; const q = flake.getContext('2d'), f = q.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, '#ffffff'); f.addColorStop(.35, '#fffffff0'); f.addColorStop(.62, '#f3fffa80'); f.addColorStop(1, '#d8fff000'); q.fillStyle = f; q.fillRect(0, 0, 64, 64); }
+  g.drawImage(flake, x - r * 1.5, y - r * 1.5, r * 3, r * 3);
+}
 function frame(ms) {
   if (!calm) requestAnimationFrame(frame);
   if ($('screen').open && !calm) return; // pod otevřenou hrou se stromek nekreslí
   const t = ms / 1000, c = $('dust'), g = c.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#fffbe8';
-  for (const s of SNOW) {
-    g.globalAlpha = .75; g.beginPath();
-    g.arc(s.x * innerWidth + Math.sin(t * .4 + s.ph) * 14, (s.y * innerHeight + t * s.v) % (innerHeight + 10) - 5, s.r, 0, TAU); g.fill();
-  }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  for (const s of SNOW) { g.globalAlpha = s.a; drawFlake(g, s.x * innerWidth + Math.sin(t * (.35 + s.z * .15) + s.ph) * s.sway, (s.y * (innerHeight + 40) + t * s.v) % (innerHeight + 40) - 20, s.r); }
   g.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, oy * dpr);
   g.fillStyle = '#ffd968';
   for (const s of GLINT) {
@@ -448,10 +463,10 @@ function decorate(c) {
 function fit(c) { const g = c.getContext('2d'), k = Math.min(2, devicePixelRatio || 1); c.width = innerWidth * k; c.height = innerHeight * k; g.setTransform(k, 0, 0, k, 0, 0); return g; }
 function loop(f) { let id, last = performance.now(), on = true; const go = n => { if (!on) return; const dt = Math.min(.05, (n - last) / 1000); last = n; f(dt, n / 1000); id = requestAnimationFrame(go); }; id = requestAnimationFrame(go); return () => { on = false; cancelAnimationFrame(id); }; }
 function snowfall(c) {
-  const g = fit(c), p = Array.from({ length: 70 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1 + Math.random() * 2.6, v: 20 + Math.random() * 42, a: Math.random() * TAU }));
+  const g = fit(c), p = Array.from({ length: 70 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1.4 + Math.pow(Math.random(), 2) * 5, v: 20 + Math.random() * 42, a: Math.random() * TAU }));
   return loop((dt, t) => {
-    g.clearRect(0, 0, innerWidth, innerHeight); g.fillStyle = '#fffbe8';
-    for (const s of p) { s.y += s.v * dt; if (s.y > innerHeight + 5) s.y = -5; g.globalAlpha = .8; g.beginPath(); g.arc(s.x + Math.sin(t + s.a) * 12, s.y, s.r, 0, TAU); g.fill(); }
+    g.clearRect(0, 0, innerWidth, innerHeight);
+    for (const s of p) { s.y += (s.v + s.r * 5) * dt; if (s.y > innerHeight + 12) s.y = -12; g.globalAlpha = s.r > 4 ? .55 : .85; drawFlake(g, s.x + Math.sin(t + s.a) * 12, s.y, s.r); }
   });
 }
 function sparks() {
