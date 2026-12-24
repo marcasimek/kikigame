@@ -167,6 +167,10 @@ function paintDay(n, i) {
   } else {
     starArt(g, r * 1.42);
     number(g, 24, 0, 0, r * .7, '#3a1a02');
+    if (done) { // baňky po odehrání zezlátnou, zlatá hvězda dostane pečeť
+      const q = r * .27; g.save(); g.translate(r * .62, r * .62); g.fillStyle = '#033a1d55'; g.beginPath(); g.arc(-q * .18, q * .2, q * 1.08, 0, TAU); g.fill(); g.fillStyle = '#0b7d34'; g.strokeStyle = '#ffd75e'; g.lineWidth = q * .16; g.beginPath(); g.arc(0, 0, q, 0, TAU); g.fill(); g.stroke();
+      g.strokeStyle = '#fbf3cf'; g.lineWidth = q * .28; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(-q * .45, q * .02); g.lineTo(-q * .1, q * .38); g.lineTo(q * .48, -q * .36); g.stroke(); g.restore();
+    }
   }
   n.append(c);
 }
@@ -175,10 +179,15 @@ function paintDay(n, i) {
 const GLINT = Array.from({ length: 90 }, () => ({ a: rnd() * TAU, d: R(44, 150), ph: rnd() * TAU, sp: R(.8, 2.4), r: R(.8, 2.1) }));
 const FALL = Array.from({ length: 60 }, () => ({ x: R(-1, 1), t: rnd(), v: R(.035, .075), ph: rnd() * TAU, r: R(.8, 2) }));
 const SNOW = Array.from({ length: 110 }, (_, i) => { const z = i < 60 ? 0 : i < 96 ? 1 : 2; return { x: rnd(), y: rnd(), z, v: [R(16, 28), R(30, 46), R(54, 78)][z], r: [R(1.3, 2.2), R(2.4, 3.8), R(5, 9)][z], a: [.75, .9, .5][z], sway: [8, 16, 26][z], ph: rnd() * TAU }; }); // tři vrstvy: daleko, uprostřed a blízko
-let flake;
-function drawFlake(g, x, y, r) { // měkká vločka: střed bílý, okraj se rozplývá
-  if (!flake) { flake = document.createElement('canvas'); flake.width = flake.height = 64; const q = flake.getContext('2d'), f = q.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, '#ffffff'); f.addColorStop(.35, '#fffffff0'); f.addColorStop(.62, '#f3fffa80'); f.addColorStop(1, '#d8fff000'); q.fillStyle = f; q.fillRect(0, 0, 64, 64); }
+const flakes = {};
+function drawFlake(g, x, y, r, cool = '') { // měkká vločka: střed bílý, okraj se rozplývá; cool = zelenkavý okraj, ať je vidět i na sněhu
+  let flake = flakes[cool];
+  if (!flake) { flake = flakes[cool] = document.createElement('canvas'); flake.width = flake.height = 64; const q = flake.getContext('2d'), f = q.createRadialGradient(32, 32, 0, 32, 32, 32); f.addColorStop(0, '#ffffff'); f.addColorStop(cool ? .28 : .35, '#fffffff0'); f.addColorStop(.62, cool ? '#cdf0e48c' : '#f3fffa80'); f.addColorStop(1, cool ? '#a5dcca00' : '#d8fff000'); q.fillStyle = f; q.fillRect(0, 0, 64, 64); }
   g.drawImage(flake, x - r * 1.5, y - r * 1.5, r * 3, r * 3);
+}
+function flurry(W, H, [far, mid, near], cool) { // sněžení uvnitř her ve třech vrstvách
+  const p = Array.from({ length: far + mid + near }, (_, i) => { const z = i < far ? 0 : i < far + mid ? 1 : 2; return { x: Math.random() * W, y: Math.random() * (H + 40), z, v: [34, 58, 96][z] * (.8 + Math.random() * .4), r: [1.6, 2.8, 6][z] * (.8 + Math.random() * .5), ph: Math.random() * TAU }; });
+  return (g, dt) => { for (const f of p) { f.y += f.v * dt; if (f.y > H + 20) { f.y = -20; f.x = Math.random() * W; } f.ph += dt * (.7 + f.z * .3); g.globalAlpha = [.7, .85, .4][f.z]; drawFlake(g, f.x + Math.sin(f.ph) * (8 + f.z * 8), f.y, f.r, cool); } g.globalAlpha = 1; };
 }
 function frame(ms) {
   if (!calm) requestAnimationFrame(frame);
@@ -444,7 +453,8 @@ function decorate(c) {
 
 /* ---------- částice: sníh, ohňostroj, zlaté konfety ---------- */
 function fit(c) { const g = c.getContext('2d'), k = Math.min(2, devicePixelRatio || 1); c.width = innerWidth * k; c.height = innerHeight * k; g.setTransform(k, 0, 0, k, 0, 0); return g; }
-function loop(f) { let id, last = performance.now(), on = true; const go = n => { if (!on) return; const dt = Math.min(.05, (n - last) / 1000); last = n; f(dt, n / 1000); id = requestAnimationFrame(go); }; id = requestAnimationFrame(go); return () => { on = false; cancelAnimationFrame(id); }; }
+let paused = false; // odpočet nebo otázka před odchodem: kreslí se dál, ale čas ve hře stojí
+function loop(f) { let id, last = performance.now(), on = true; const go = n => { if (!on) return; const dt = Math.max(0, Math.min(.05, (n - last) / 1000)); last = n; f(paused ? 0 : dt, n / 1000); id = requestAnimationFrame(go); }; id = requestAnimationFrame(go); return () => { on = false; cancelAnimationFrame(id); }; }
 function snowfall(c) {
   const g = fit(c), p = Array.from({ length: 70 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1.4 + Math.pow(Math.random(), 2) * 5, v: 20 + Math.random() * 42, a: Math.random() * TAU }));
   return loop((dt, t) => {

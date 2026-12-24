@@ -19,16 +19,18 @@ const minutesFor = (day, v) => {
 };
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const mark = (day, m) => day.unit === 'time' ? `do ${clock(m)}` : day.unit === 'points' ? `od ${m} b.` : `do ${m} ${m === 1 ? 'chyby' : 'chyb'}`;
-const result = (day, v) => day.unit === 'time' ? `Čas ${clock(v)}` : day.unit === 'points' ? `${v} ${v === 1 ? 'bod' : v > 1 && v < 5 ? 'body' : 'bodů'}` : v === 0 ? 'Bez chyby' : `${v} ${v === 1 ? 'chyba' : v < 5 ? 'chyby' : 'chyb'}`;
+const result = (day, v) => v === null ? 'Nedohráno' : day.unit === 'time' ? `Čas ${clock(v)}` : day.unit === 'points' ? `${v} ${v === 1 ? 'bod' : v > 1 && v < 5 ? 'body' : 'bodů'}` : v === 0 ? 'Bez chyby' : `${v} ${v === 1 ? 'chyba' : v < 5 ? 'chyby' : 'chyb'}`;
 const photoOf = day => (window.PHOTOS && PHOTOS[day.photo]) || `photos/${day.photo}.jpg`;
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
 /* ---------- zvuky ---------- */
 let audio;
+const wake = () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); }; // iOS zvuk po hovoru nebo přepnutí aplikace pozastaví
+addEventListener('pointerdown', wake, true);
 function ding(f = 880, len = .25, vol = .08) {
   try {
     audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
+    wake();
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
     o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
@@ -68,19 +70,19 @@ function tap(i) {
 }
 
 /* ---------- přepínání obrazovek ---------- */
-let from = '50% 50%', leave = null;
+let from = '50% 50%', leave = null, back = null; // back = co udělá odchod z obrazovky, když to není prosté zavření
 function show(node, green) {
-  leave?.(); leave = null;
+  leave?.(); leave = back = null;
   $('screen').className = green ? 'green' : '';
   $('screen').replaceChildren(node);
 }
 function closeScreen() {
-  const s = $('screen'), end = () => { leave?.(); leave = null; s.close(); s.replaceChildren(); refresh(); };
+  const s = $('screen'), end = () => { leave?.(); leave = back = null; s.close(); s.replaceChildren(); refresh(); };
   if (calm) return end();
   const a = s.animate({ clipPath: [`circle(150% at ${from})`, `circle(0 at ${from})`] }, { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
   setTimeout(() => { end(); a.cancel(); }, 430);
 }
-$('screen').addEventListener('cancel', e => { e.preventDefault(); closeScreen(); });
+$('screen').addEventListener('cancel', e => { e.preventDefault(); (back || closeScreen)(); });
 
 function showIntro(i) {
   const day = DAYS[i], box = el('div', 'intro', `<time>${day.date}</time><h1>${day.game}</h1><p>${day.how}</p><div class="prizes"></div><p class="once">Máš jeden pokus. Hraje se o minuty škrabkání nebo masáže.</p><button class="big">Hrát</button><button class="quiet">Zpět na stromek</button>`);
@@ -96,14 +98,14 @@ function showIntro(i) {
 
 function play(i) {
   const day = DAYS[i], box = el('div', 'play', `<div class="bar"><button aria-label="Ukončit hru"><svg width="22" height="22" viewBox="0 0 22 22"><path d="M3 3l16 16M19 3L3 19" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"/></svg></button><output></output></div><div class="field"></div>`);
-  const out = box.querySelector('output'), stops = [];
-  let t = 0, last = performance.now(), over = false;
-  const tick = () => { const n = performance.now(); if (!document.hidden && !over) t += Math.min(1000, n - last); last = n; };
+  const out = box.querySelector('output'), exit = box.querySelector('.bar button'), stops = [], counted = day.start === 'count';
+  let t = 0, last = performance.now(), over = false, live = !day.start, beat; // live = pokus už začal
+  const tick = () => { const n = performance.now(); if (!document.hidden && !over && !paused) t += Math.min(1000, n - last); last = n; };
   const timer = setInterval(() => { tick(); if (day.unit === 'time' && !over) out.textContent = clock(t / 1000); }, 100);
   const api = {
     photo: photoOf(day), box, stat: s => { out.textContent = s; }, onStop: f => stops.push(f),
     later: (f, ms) => { const id = setTimeout(f, ms); stops.push(() => clearTimeout(id)); },
-    stopClock: () => { tick(); over = true; }, // čas se zastaví hned, výhra se ukáže až po animaci
+    stopClock: () => { tick(); over = true; exit.style.visibility = 'hidden'; }, // čas se zastaví hned, výhra se ukáže až po animaci
     finish(value) {
       tick(); over = true;
       const v = day.unit === 'time' ? Math.floor(t / 1000) : value;
@@ -112,10 +114,26 @@ function play(i) {
     },
   };
   show(box, true);
-  leave = () => { clearInterval(timer); stops.forEach(f => f()); };
-  box.querySelector('.bar button').onclick = closeScreen;
+  leave = () => { clearInterval(timer); clearTimeout(beat); paused = false; stops.forEach(f => f()); };
   api.stat(day.unit === 'time' ? '0:00' : '');
   GAMES[day.run](box.querySelector('.field'), api);
+  const go = () => { tick(); paused = false; live = true; };
+  const count = () => { // 3, 2, 1: hra zatím stojí
+    tick(); paused = true; box.classList.add('waiting'); const c = el('div', 'count', `<b></b><p>${day.tip}</p>`); box.append(c);
+    const next = n => { if (!n) { c.remove(); box.classList.remove('waiting'); ding(990, .3); return go(); } c.firstChild.textContent = n; if (!calm) c.firstChild.animate({ transform: ['scale(1.7)', 'scale(1)'], opacity: [0, 1] }, { duration: 260, easing: 'ease-out' }); ding(520, .14); beat = setTimeout(next, 700, n - 1); }; next(3);
+  };
+  if (counted) count();
+  else if (day.start) { // zadání je zakryté, klepnutím se odkryje a rozběhne se čas
+    paused = true; const c = el('button', 'cloak', '<span>Klepni a začni</span>'); c.onclick = () => { c.remove(); ding(660); go(); }; box.querySelector('.sheet').append(c);
+  }
+  const quit = () => { // odchod uprostřed hry stojí pokus, proto se nejdřív zeptá
+    if (over || box.querySelector('.ask')) return; if (!live) return closeScreen();
+    tick(); paused = true; clearTimeout(beat); box.querySelector('.count')?.remove(); // hra je pod otázkou schovaná, aby nešlo přemýšlet zadarmo
+    const c = el('div', 'ask', '<h2>Opravdu skončit?</h2><p>Máš jen jeden pokus. Když teď skončíš, hra se zavře a zůstane ti 5 minut.</p><button class="big">Hrát dál</button><button class="quiet">Skončit</button>'); box.append(c);
+    c.querySelector('.big').onclick = () => { c.remove(); counted ? count() : go(); };
+    c.querySelector('.quiet').onclick = () => { over = true; store.all[i] = { v: null, min: 5 }; store.save(); showWin(i, true); };
+  };
+  exit.onclick = back = quit;
   if (TEST) window.hra = api; // jen pro zkoušení v konzoli
 }
 

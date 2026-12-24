@@ -13,14 +13,14 @@ const GAMES = {
   /* ----- 24. chytání dárečků ----- */
   gifts(box, api) {
     const c = el('canvas', 'cover'); box.append(c);
-    const g = fit(c), W = innerWidth, H = innerHeight, k = Math.min(W / 390, H / 760) * .95, ground = H - 34, rim = ground - RIM * k, fx = sparks();
+    const g = fit(c), W = innerWidth, H = innerHeight, k = Math.min(W / 390, H / 760) * .95, ground = H - Math.min(96, H * .11) /* pod Noxem zbyde místo na prst */, rim = ground - RIM * k, fx = sparks();
     const sprite = (w, h, ox, oy, s, draw) => { const e = document.createElement('canvas'), q = 3, x = e.getContext('2d'); e.width = w * s * q; e.height = h * s * q; x.scale(s * q, s * q); x.translate(ox, oy); draw(x); return e; };
     let dog = null; const pic = new Image(); pic.onload = () => { dog = noxFrames(pic); }; pic.src = (window.PHOTOS && PHOTOS.nox) || 'photos/nox.webp';
     const gi = k * .82, sink = [], pile = [[-24, -3, -.3, 0], [22, -4, .25, 1], [-2, 1, .1, 2]]; // sink = dárky právě padající do košíku, pile = dárky vykukující po 8, 20 a 35 bodech
     const boxes = WRAP.map(w => sprite(72, 80, 36, 46, gi, x => { giftBox(x, w); giftLid(x, w); }));
     const gold = sprite(72, 80, 36, 46, gi, x => { giftBox(x, ['#ffd75e', '#d98a12', '#fff7da']); giftLid(x, ['#ffd75e', '#d98a12', '#fff7da']); });
     const lump = sprite(72, 80, 36, 46, gi, coal);
-    const big = WRAP[0];
+    const big = [WRAP[0][0], WRAP[0][1], '#f4b02b']; // zlatá stuha, ať nesplývá se sněhem
     // Krajina
     const bg = document.createElement('canvas'); bg.width = c.width; bg.height = c.height;
     const b = bg.getContext('2d'); b.scale(c.width / W, c.width / W);
@@ -31,8 +31,8 @@ const GAMES = {
     for (let i = 0; i < 9; i++) { const x = (i + .3 + Math.random() * .4) * W / 9, s = 26 + Math.random() * 26, y = H * .73; b.fillStyle = '#033a1d'; b.beginPath(); b.moveTo(x, y - s * 1.7); b.lineTo(x + s * .55, y + 14); b.lineTo(x - s * .55, y + 14); b.fill(); }
     hill(H * .73, 13, '#14d3a4', 2.6); hill(H * .78, 9, near, .3);
 
-    const barY = api.box.querySelector('.bar').getBoundingClientRect().bottom + 6, LEN = 60, items = [], texts = [];
-    const snow = Array.from({ length: 95 }, (_, i) => { const z = i < 50 ? 0 : i < 86 ? 1 : 2; return { x: Math.random() * W, y: Math.random() * (H + 40), z, v: [34, 58, 96][z] * (.8 + Math.random() * .4), r: [1.6, 2.8, 6][z] * (.8 + Math.random() * .5), ph: Math.random() * TAU }; }); // sníh padá za dárky, ať se s nimi neplete
+    const barY = api.box.querySelector('.bar').getBoundingClientRect().bottom + 6, LEN = 60, items = [], texts = [], skyTop = barY + 34 * k, pace = (rim - skyTop) / (H - 4 - RIM * k); // dárky začínají až pod lištou, doba letu zůstává
+    const snow = flurry(W, H, [50, 36, 9]); // padá za dárky, ať se s nimi neplete
     let deck = [], x = W / 2, goal = x, lean = 0, squash = 0, clock = 0, t = 0, next = .5, score = 0, lastX = W / 2, present = null, ended = false;
     const aim = e => { goal = Math.max(60 * k, Math.min(W - 60 * k, e.clientX)); };
     c.style.touchAction = 'none'; c.onpointerdown = aim; c.onpointermove = aim;
@@ -46,7 +46,7 @@ const GAMES = {
         if (!deck.length) deck = shuffle(['coal', 'coal', 'coal', 'gold', ...Array(7).fill('gift')]); // každá jedenáctka má stejné složení
         const p = t / LEN, kind = deck.pop(), reach = W * .62; // další dárek je vždy v dosahu
         lastX = Math.max(34, Math.min(W - 34, lastX + (Math.random() * 2 - 1) * reach));
-        items.push({ x: lastX, y: -30, v: H * (.36 + .34 * p) * (.85 + Math.random() * .35), a: Math.random() * TAU, kind, img: kind === 'coal' ? lump : kind === 'gold' ? gold : pick(boxes) });
+        items.push({ x: lastX, y: skyTop, born: t, v: H * pace * (.36 + .34 * p) * (.85 + Math.random() * .35), a: Math.random() * TAU, kind, img: kind === 'coal' ? lump : kind === 'gold' ? gold : pick(boxes) });
         next = t + .9 - .42 * p;
       }
       for (let i = items.length - 1; i >= 0; i--) {
@@ -54,14 +54,14 @@ const GAMES = {
         if (y0 < rim + 6 && o.y >= rim - 6 && Math.abs(o.x - x) < 54 * k) {
           const add = o.kind === 'coal' ? -2 : o.kind === 'gold' ? 3 : 1;
           score = Math.max(0, score + add); api.stat(String(score)); squash = 1;
-          texts.push({ x: o.x, y: rim - 14, s: add > 0 ? `+${add}` : '−2', c: add > 0 ? '#0b7d34' : '#cf120c', life: 1 });
+          texts.push({ x: add > 0 ? o.x : x + (x > W / 2 ? -92 : 92) * k, y: rim - (add > 0 ? 14 : 40 * k), s: add > 0 ? `+${add}` : '−2', c: add > 0 ? '#0b7d34' : '#cf120c', life: 1 });
           ding(add < 0 ? 170 : add === 3 ? 1175 : 700 + Math.random() * 180, .18);
           sink.push({ img: o.img, x: (o.x - x) / k, y: -6, life: 1 }); if (add > 0) fx.burst(o.x, rim, add === 3 ? 26 : 9, 130);
           items.splice(i, 1);
         } else if (y0 < rim + 6 && o.y >= rim - 6 && !o.vx && Math.abs(o.x - x) < 84 * k) { o.vx = Math.sign(o.x - x) * 150; ding(240, .08, .05); // jen škrtl o okraj: odskočí stranou
         } else if (o.y > ground - 14 * k) { o.vx = 0; o.gone = (o.gone || 0) + dt; o.v = 0; if (o.gone > .5) items.splice(i, 1); }
       }
-      if (t >= LEN && !items.length && !present) present = { y: -90, v: 0, open: 0, wait: 0 };
+      if (t >= LEN && !items.length && !present) { present = { y: -90, v: 0, open: 0, wait: 0 }; api.stopClock(); }
       if (present) { // poslední velký dárek dopadne a otevře se
         const s = 2.2 * k, floor = ground - 26 * s;
         if (!present.landed) { present.v += 900 * dt; present.y += present.v * dt; if (present.y >= floor) { present.y = floor; if (present.v > 160) { present.v *= -.38; ding(150, .15, .14); } else present.landed = true; } }
@@ -70,10 +70,10 @@ const GAMES = {
     };
     const draw = dt => {
       g.globalAlpha = 1; g.drawImage(bg, 0, 0, W, H);
-      for (const f of snow) { f.y += f.v * dt; if (f.y > H + 20) { f.y = -20; f.x = Math.random() * W; } f.ph += dt * (.7 + f.z * .3); g.globalAlpha = [.7, .85, .4][f.z]; drawFlake(g, f.x + Math.sin(f.ph) * (8 + f.z * 8), f.y, f.r); } g.globalAlpha = 1;
+      snow(g, dt);
       const img = (im, x, y, a, sx = 1, sy = 1, ax = 36, ay = 46, s = gi) => { g.save(); g.translate(x, y); g.rotate(a); g.scale(sx, sy); g.drawImage(im, -ax * s, -ay * s, im.width / 3, im.height / 3); g.restore(); };
       if (t < LEN) { g.lineCap = 'round'; g.lineWidth = 7; for (const [col, f] of [['#01301b', 1], ['#f4b02b', 1 - t / LEN]]) { g.strokeStyle = col; g.beginPath(); g.moveTo(20, barY); g.lineTo(20 + (W - 40) * f, barY); g.stroke(); } }
-      const fall = o => { g.globalAlpha = o.gone ? Math.max(0, 1 - o.gone * 2) : 1; img(o.img, o.x, o.y, o.gone ? 0 : Math.sin(o.a + t * 2.4) * .28); g.globalAlpha = 1; };
+      const fall = o => { const z = Math.min(1, .25 + (t - o.born) * 5); g.globalAlpha = o.gone ? Math.max(0, 1 - o.gone * 2) : z; img(o.img, o.x, o.y, o.gone ? 0 : Math.sin(o.a + t * 2.4) * .28, z, z); g.globalAlpha = 1; };
       for (const o of items) if (o.y >= rim) fall(o); // co minulo košík, je za ním
       if (dog) {
         g.save(); g.translate(x, ground); g.scale(k, k);
@@ -192,7 +192,7 @@ const GAMES = {
       if (over || b.className) return; const n = word.filter(x => x === l).length;
       b.className = n ? 'yes' : 'no'; ding(n ? 880 : 170, .2);
       if (n) { word.forEach((x, i) => { if (x === l) slots.children[i].textContent = l; }); hit += n; blur(); } else { bulbs.children[LIVES - ++miss].className = 'off'; api.stat(String(miss)); }
-      if (hit === word.length || miss === LIVES) { over = true; word.forEach((x, i) => { if (!slots.children[i].textContent) { slots.children[i].textContent = x; slots.children[i].className = 'miss'; } }); hit = word.length; blur(); api.later(() => api.finish(miss), 2200); }
+      if (hit === word.length || miss === LIVES) { over = true; api.stopClock(); word.forEach((x, i) => { if (!slots.children[i].textContent) { slots.children[i].textContent = x; slots.children[i].className = 'miss'; } }); hit = word.length; blur(); api.later(() => api.finish(miss), 2200); }
     };
     abc.forEach(l => { const b = el('button', '', l); b.onclick = () => guess(l, b); keys.append(b); });
     blur(); box.append(pic, bulbs, slots, keys);
@@ -211,7 +211,8 @@ const GAMES = {
     const full = Array(36).fill(-1); count(full, [], 1); // s limitem 1 zůstane v poli hotové řešení
     const edges = shuffle([...Array(36).keys()].flatMap(i => [i % n < n - 1 ? [i, i + 1] : null, i < 30 ? [i, i + n] : null]).filter(Boolean));
     const signs = edges.slice(0, 9).map(([p, q]) => [p, q, full[p] === full[q]]), b = [...full];
-    let left = 36; for (const i of shuffle([...Array(36).keys()])) { if (left <= 8) break; const v = b[i]; b[i] = -1; if (count([...b], signs) !== 1) b[i] = v; else left--; }
+    const direct = c => { for (let ch = true; ch;) { ch = false; for (let i = 0; i < 36; i++) if (c[i] < 0) { const o = [0, 1].filter(v => ok(c, i, v, signs)); if (o.length === 1) { c[i] = o[0]; ch = true; } } } return !c.includes(-1); }; // jde vyřešit krok za krokem, bez zkoušení dopředu
+    let left = 36; for (const i of shuffle([...Array(36).keys()])) { if (left <= 8) break; const v = b[i]; b[i] = -1; if (!direct([...b])) b[i] = v; else left--; }
     const given = b.map(v => v >= 0), start = [...b], s = sheet('tango', 1, 330), grid = el('div', 'grid'), src = (window.PHOTOS && PHOTOS.tango) || new URL('photos/tango.webp', location).href;
     grid.style.gridTemplate = 'repeat(6, 1fr) / repeat(6, 1fr)'; s.style.setProperty('--nox', `url("${src}")`); s.append(backdrop(api.photo), grid);
     let done = false, timer;
@@ -237,7 +238,7 @@ const GAMES = {
 
   /* ----- 30. sladké trojice ----- */
   sweets(box, api) {
-    const C = 7, R8 = 8, N = C * R8, LEN = 90, bar = el('div', 'timebar', '<i></i>'), s = sheet('sweets', C / R8, 230), c = el('canvas'), note = el('p', 'note', 'Tři stejné v řadě nebo ve sloupci zmizí'); s.append(backdrop(api.photo), c); box.append(bar, s, note);
+    const C = 7, R8 = 8, N = C * R8, LEN = 90, TIP = 'Tři stejné v řadě nebo ve sloupci zmizí', bar = el('div', 'timebar', '<i></i>'), s = sheet('sweets', C / R8, 230), c = el('canvas'), note = el('p', 'note', TIP); s.append(backdrop(api.photo), c); box.append(bar, s, note);
     const Z = s.clientWidth / C, q = Math.min(3, devicePixelRatio || 1), g = c.getContext('2d'), fx = sparks(), texts = []; c.width = s.clientWidth * q; c.height = s.clientHeight * q; g.setTransform(q, 0, 0, q, 0, 0);
     const art = SWEETS.map(f => { const e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = Math.round(Z * q); x.scale(e.width / 52, e.width / 52); x.translate(26, 26); f(x); return e; });
     const tile = () => ({ k: Math.random() * SWEETS.length | 0, x: 0, y: 0, z: 1 }); let b, sel = -1, want = null, anim = null, left = LEN, score = 0, idle = 0, t = 0, over = false, out = 0;
@@ -248,7 +249,7 @@ const GAMES = {
     const run = (len, f, done) => { anim = { t: 0, len, f, done }; };
     const slide = (i, j, done) => { flip(i, j); sel = -1; const A = b[i], B = b[j], dx = (j % C) - (i % C), dy = (j / C | 0) - (i / C | 0); run(.15, p => { const e = 1 - ease(p); A.x = dx * e; A.y = dy * e; B.x = -dx * e; B.y = -dy * e; }, done); };
     const go = (i, j) => { idle = 0; slide(i, j, () => { if (runs().length) solve(1); else { ding(190, .12); slide(i, j, rest); } }); };
-    const rest = () => { if (left <= 0) return end(); if (!moves().length) { note.textContent = 'Žádný tah nezbyl, míchám'; run(.3, p => b.forEach(o => { o.z = 1 - p; }), () => { deal(); run(.3, p => b.forEach(o => { o.z = p; }), rest); }); return; } if (want) { const w = want; want = null; go(...w); } };
+    const rest = () => { if (left <= 0) return end(); if (!moves().length) { note.textContent = 'Žádný tah nezbyl, míchám'; run(.3, p => b.forEach(o => { o.z = 1 - p; }), () => { deal(); run(.3, p => b.forEach(o => { o.z = p; }), () => { note.textContent = TIP; rest(); }); }); return; } if (want) { const w = want; want = null; go(...w); } };
     const solve = chain => { // zmizení, body, sesypání a případná řetězová reakce
       const r = runs(); if (!r.length) return rest(); const hit = new Set(r.flat()), add = hit.size * chain + r.reduce((a, x) => a + (x.length > 4 ? 5 : x.length > 3 ? 2 : 0), 0); score += add; api.stat(String(score)); idle = 0;
       ding(560 + chain * 130, .2); let X = 0, Y = 0; hit.forEach(i => { const x = (i % C + .5) * Z, y = ((i / C | 0) + .5) * Z; X += x; Y += y; fx.burst(x, y, 6, 110, ['#ffd75e', '#fffaf0', '#ff8a70']); }); texts.push({ x: X / hit.size, y: Y / hit.size, s: `+${add}`, life: 1, z: 24 + Math.min(18, add) });
@@ -257,7 +258,7 @@ const GAMES = {
         run(.12 + .05 * deep, p => b.forEach(o => { if (o.d) o.y = Math.min(0, -o.d + deep * p * p * 1.02); }), () => { b.forEach(o => { o.y = 0; o.d = 0; }); solve(chain + 1); });
       });
     };
-    const end = () => { over = true; sel = -1; note.textContent = MESSAGE; note.classList.add('big-note'); fanfare(); b.forEach((o, i) => { o.w = (R8 - 1 - (i / C | 0)) * .09 + Math.random() * .25; o.v = 0; }); api.later(() => api.finish(score), 4200); };
+    const end = () => { over = true; api.stopClock(); sel = -1; note.textContent = MESSAGE; note.classList.add('big-note'); fanfare(); b.forEach((o, i) => { o.w = (R8 - 1 - (i / C | 0)) * .09 + Math.random() * .25; o.v = 0; }); api.later(() => api.finish(score), 4200); };
     const spot = e => { const r = c.getBoundingClientRect(), x = (e.clientX - r.x) / Z | 0, y = (e.clientY - r.y) / Z | 0; return x >= 0 && y >= 0 && x < C && y < R8 ? y * C + x : -1; }; let from = null;
     const ask = (i, j) => { if (over || left <= 0) return; if (anim) want = [i, j]; else go(i, j); };
     c.style.touchAction = 'none'; c.onpointerdown = e => { const i = spot(e); if (i < 0) return; if (sel >= 0 && near(sel, i)) { const a = sel; sel = -1; from = null; return ask(a, i); } from = [i, e.clientX, e.clientY]; try { c.setPointerCapture(e.pointerId); } catch {} };
@@ -304,7 +305,7 @@ const GAMES = {
 
   /* ----- 1. ledna: Nox na sáňkách ----- */
   sled(box, api) {
-    const c = el('canvas', 'cover'); box.append(c); const g = fit(c), W = innerWidth, H = innerHeight, k = Math.min(W / 390, H / 760) * .82, LEN = 60, ny = H * .38, fx = sparks(), texts = [], items = [], trail = [];
+    const c = el('canvas', 'cover'); box.append(c); const g = fit(c), W = innerWidth, H = innerHeight, k = Math.min(W / 390, H / 760) * .82, LEN = 60, ny = H * .38, fx = sparks(), snowing = flurry(W, H, [44, 30, 8], 'cool'), texts = [], items = [], trail = [];
     let dog = null; const pic = new Image(); pic.onload = () => { dog = noxFrames(pic); }; pic.src = (window.PHOTOS && PHOTOS.nox) || 'photos/nox.webp';
     const art = Object.fromEntries(Object.entries(HILL).map(([n, [w, h, f]]) => { const e = document.createElement('canvas'), x = e.getContext('2d'), z = k * 3; e.width = w * z; e.height = (h + 10) * z; x.scale(z, z); x.translate(w / 2, h); f(x); return [n, { e, w: w * k, h: (h + 10) * k, oy: h * k }]; }));
     const barY = api.box.querySelector('.bar').getBoundingClientRect().bottom + 6, top = barY + 16, TH = Math.ceil(H * .9), snow = document.createElement('canvas'), sg = snow.getContext('2d'); snow.width = W * 2; snow.height = TH * 2; sg.scale(2, 2);
@@ -330,9 +331,9 @@ const GAMES = {
         const o = items[i], y0 = o.y; o.y -= d; if (o.fall) o.fall = Math.min(1, o.fall + dt * 3.2); if (o.y < 0) { items.splice(i, 1); continue; } if (o.deco || o.fall) continue;
         const cross = y0 > ny - 8 * k && o.y <= ny + 8 * k, dx = Math.abs(o.x - x);
         if (!o.r) { if (y0 > ny - 34 * k && o.y <= ny + 14 * k && dx < 50 * k) { const n = o.n === 'gold' ? 3 : 1; score += n; api.stat(String(score)); ding(n > 1 ? 1175 : 780 + Math.random() * 120, .18); fx.burst(o.x, o.y - 16 * k, n > 1 ? 24 : 9, 140, ['#ffd75e', '#ffb02e']); texts.push({ x: o.x, y: o.y - 60 * k, s: `+${n}`, c: '#0b7d34', life: 1 }); items.splice(i, 1); } }
-        else if (cross && !safe && dx < (30 + o.r) * k) { o.fall = .01; o.to = Math.sign(o.x - x) || 1; score = Math.max(0, score - 3); api.stat(String(score)); slow = .25; safe = 1.2; bump = 1; ding(130, .3, .16); fx.burst(o.x, o.y - 24 * k, 46, 230, ['#8fe0c6', '#ffffff']); texts.push({ x, y: ny - 150 * k, s: '−3', c: '#cf120c', life: 1 }); }
+        else if (cross && !safe && dx < (30 + o.r) * k) { o.fall = .01; o.to = Math.sign(o.x - x) || 1; score = Math.max(0, score - 3); api.stat(String(score)); slow = .25; safe = 1.2; bump = 1; ding(130, .3, .16); fx.burst(o.x, o.y - 24 * k, 46, 230, ['#8fe0c6', '#ffffff']); texts.push({ x: x + (x > W / 2 ? -100 : 100) * k, y: ny - 70 * k, s: '−3', c: '#cf120c', life: 1 }); }
       }
-      if (gate) { gate.y -= d; if (gate.y <= ny && !gate.done) { gate.done = .01; fanfare(); for (let i = 0; i < 5; i++) api.later(() => fx.burst(W * (.15 + Math.random() * .7), H * (.2 + Math.random() * .35), 60, 330), i * 170); } if (gate.done && (gate.done += dt) > 1.9 && !ended) { ended = true; api.finish(score); } }
+      if (gate) { gate.y -= d; if (gate.y <= ny && !gate.done) { gate.done = .01; api.stopClock(); fanfare(); for (let i = 0; i < 5; i++) api.later(() => fx.burst(W * (.15 + Math.random() * .7), H * (.2 + Math.random() * .35), 60, 330), i * 170); } if (gate.done && (gate.done += dt) > 1.9 && !ended) { ended = true; api.finish(score); } }
     };
     const draw = dt => {
       g.globalAlpha = 1; for (let y = -(dist % TH); y < H; y += TH) g.drawImage(snow, 0, y, W, TH);
@@ -344,7 +345,7 @@ const GAMES = {
       };
       const all = items.map(o => [o.y, () => put(o)]); if (gate) all.push([gate.y, flag]);
       all.push([ny, () => { if (!dog) return; g.save(); g.translate(x, ny); g.scale(k * 1.08, k * 1.08); if (safe && !bump && Math.sin(clock * 40) > 0) g.globalAlpha = .55; sledge(g, dog, clock, lean, bump); g.restore(); }]); all.sort((a, b) => a[0] - b[0]).forEach(a => a[1]());
-      g.drawImage(wood, 0, 0, W, top + 34); g.lineCap = 'round'; g.lineWidth = 7; for (const [col, f] of [['#01301b', 1], ['#f4b02b', Math.max(0, 1 - t / LEN)]]) if (f) { g.strokeStyle = col; g.beginPath(); g.moveTo(20, barY); g.lineTo(20 + (W - 40) * f, barY); g.stroke(); }
+      g.drawImage(wood, 0, 0, W, top + 34); snowing(g, dt); g.lineCap = 'round'; g.lineWidth = 7; for (const [col, f] of [['#01301b', 1], ['#f4b02b', Math.max(0, 1 - t / LEN)]]) if (f) { g.strokeStyle = col; g.beginPath(); g.moveTo(20, barY); g.lineTo(20 + (W - 40) * f, barY); g.stroke(); }
       fx.draw(g, dt); g.textAlign = 'center'; g.lineJoin = 'round'; g.font = `${34 * k}px "Berkshire Swash", serif`;
       for (let i = texts.length - 1; i >= 0; i--) { const s = texts[i]; s.life -= dt * 1.3; s.y -= 60 * dt; if (s.life <= 0) { texts.splice(i, 1); continue; } g.globalAlpha = Math.min(1, s.life * 2); g.lineWidth = 6; g.strokeStyle = '#fffaf0'; g.strokeText(s.s, s.x, s.y); g.fillStyle = s.c; g.fillText(s.s, s.x, s.y); } g.globalAlpha = 1;
     };
