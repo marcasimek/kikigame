@@ -162,19 +162,36 @@ document.documentElement.style.setProperty('--grain', (() => {
   for (let i = 0; i < 9000; i++) g.fillRect(rnd() * 400, rnd() * 400, 1.6, 1.6);
   return `url(${c.toDataURL()}) 0 0/200px`;
 })());
+function sizePage() {
+  // iOS může při spuštění z plochy odečíst stavový řádek, i když kreslíme až pod něj.
+  const style = document.documentElement.style;
+  if (navigator.standalone && innerWidth === screen.width && innerHeight > innerWidth) {
+    style.setProperty('--app-height', screen.height + 'px');
+  } else style.removeProperty('--app-height');
+}
 function layout() {
+  // Sníh a pozadí vyplní displej, baňky se vejdou mezi systémové lišty.
+  const area = $('stage').getBoundingClientRect();
+  if (!area.width || !area.height) return;
+  if (!viewWidth && !calm) requestAnimationFrame(frame);
+  viewWidth = document.body.clientWidth; viewHeight = document.body.clientHeight;
   dpr = Math.min(3, devicePixelRatio || 1);
-  u = Math.min(innerWidth / 400, innerHeight / 775);
-  ox = (innerWidth - 400 * u) / 2; oy = (innerHeight - 790 * u) / 2;
+  u = Math.min(area.width / 400, area.height / 790);
+  ox = area.left + (area.width - 400 * u) / 2; oy = area.top + (area.height - 790 * u) / 2;
   document.documentElement.style.setProperty('--u', u + 'px');
-  $('dust').width = innerWidth * dpr; $('dust').height = innerHeight * dpr;
+  $('dust').width = viewWidth * dpr; $('dust').height = viewHeight * dpr;
   paintTree(); refresh();
   if (calm) frame(9000);
 }
-layout();
-let wide = innerWidth;
-addEventListener('resize', () => { if (innerWidth !== wide || !$('screen').open) { wide = innerWidth; layout(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('screen').open) refresh(); }); // o půlnoci se otevře další den
-if (!calm) requestAnimationFrame(frame);
+sizePage();
+addEventListener('resize', sizePage);
+const resize = new ResizeObserver(layout);
+resize.observe(document.body);
+resize.observe($('stage'));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  sizePage();
+  if (!$('screen').open && viewWidth) refresh(); // o půlnoci se otevře další den
+});
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 Sound.scene('menu');

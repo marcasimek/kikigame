@@ -13,7 +13,7 @@ const GAMES = {
   /* ----- 24. chytání dárečků ----- */
   gifts(box, api) {
     const c = el('canvas', 'cover'); box.append(c);
-    const g = fit(c), W = innerWidth, H = innerHeight, k = Math.min(W / 390, H / 760) * .95, ground = H - Math.min(96, H * .11) /* pod Noxem zbyde místo na prst */, rim = ground - RIM * k, fx = sparks();
+    const g = fit(c), W = viewWidth, H = viewHeight, k = Math.min(W / 390, H / 760) * .95, ground = H - Math.min(96, H * .11) /* pod Noxem zbyde místo na prst */, rim = ground - RIM * k, fx = sparks();
     const sprite = (w, h, ox, oy, s, draw) => { const e = document.createElement('canvas'), q = 3, x = e.getContext('2d'); e.width = w * s * q; e.height = h * s * q; x.scale(s * q, s * q); x.translate(ox, oy); draw(x); return e; };
     let dog = null; const pic = new Image(); pic.onload = () => { dog = noxFrames(pic); }; pic.src = (window.PHOTOS && PHOTOS.nox) || 'photos/nox.webp';
     const gi = k * .82, sink = [], pile = [[-24, -3, -.3, 0], [22, -4, .25, 1], [-2, 1, .1, 2]]; // sink = dárky právě padající do košíku, pile = dárky vykukující po 8, 20 a 35 bodech
@@ -286,7 +286,7 @@ const GAMES = {
   /* ----- 31. ohňostroj ----- */
   rockets(box, api) {
     const c = el('canvas', 'cover'), pad = el('div', 'pad'), fx = sparks(), g = fit(c), sky = nightSky(c); box.append(c, pad);
-    api.onStop(loop(dt => { g.drawImage(sky, 0, 0, innerWidth, innerHeight); fx.draw(g, dt); }));
+    api.onStop(loop(dt => { g.drawImage(sky, 0, 0, viewWidth, viewHeight); fx.draw(g, dt); }));
     const TUNE = Sound.SONGS.rolnicky.notes.filter(o => o.at >= 64).slice(0, 25).map(o => o.midi); // každá raketa zahraje další tón refrénu Rolniček
     let next = 1;
     const boom = (x, y, col, big = 1) => { Sound.boom(.5 * big); fx.burst(x, y, 70 * big, 270 * big, [col]); fx.burst(x, y, 30 * big, 130 * big, ['#fff3c0', '#ffd75e']); };
@@ -298,8 +298,8 @@ const GAMES = {
         next++; b.classList.add('fly'); b.disabled = true; Sound.play(TUNE[n - 1]); Sound.play(TUNE[n - 1] - 12, 0, .15); if (n === 25) Sound.play(79, .3);
         const r = b.getBoundingClientRect(), x = r.x + r.width / 2;
         for (let q = 1; q < 11; q++) api.later(() => { const t = art.getBoundingClientRect(); if (t.bottom > 0) fx.burst(t.x + t.width / 2, t.bottom, 5, 70, ['#ffd75e', '#ff9a3c', '#fff3c0']); }, 60 + q * 55); // jiskry za raketou
-        api.later(() => boom(x, innerHeight * (.1 + Math.random() * .24), ROCKET[k][k === 2 ? 0 : 2]), 620);
-        if (next > 25) { api.stopClock(); for (let q = 0; q < 14; q++) api.later(() => { boom(innerWidth * (.12 + Math.random() * .76), innerHeight * (.12 + Math.random() * .5), pick(ROCKET)[2], 1.25); }, 800 + q * 200); api.later(() => api.finish(), 4500); }
+        api.later(() => boom(x, viewHeight * (.1 + Math.random() * .24), ROCKET[k][k === 2 ? 0 : 2]), 620);
+        if (next > 25) { api.stopClock(); for (let q = 0; q < 14; q++) api.later(() => { boom(viewWidth * (.12 + Math.random() * .76), viewHeight * (.12 + Math.random() * .5), pick(ROCKET)[2], 1.25); }, 800 + q * 200); api.later(() => api.finish(), 4500); }
       };
       pad.append(b); return [n, b];
     });
@@ -308,7 +308,7 @@ const GAMES = {
 
   /* ----- 1. ledna: Nox na sáňkách ----- */
   sled(box, api) {
-    const c = el('canvas', 'cover'); box.append(c); const g = fit(c), W = innerWidth, H = innerHeight, k = Math.min(W / 390, H / 760) * .82, LEN = 60, ny = H * .38, fx = sparks(), snowing = flurry(W, H, [44, 30, 8], 'cool'), texts = [], items = [], trail = [];
+    const c = el('canvas', 'cover'); box.append(c); const g = fit(c), W = viewWidth, H = viewHeight, k = Math.min(W / 390, H / 760) * .82, LEN = 60, ny = H * .38, fx = sparks(), snowing = flurry(W, H, [44, 30, 8], 'cool'), texts = [], items = [], trail = [];
     let dog = null; const pic = new Image(); pic.onload = () => { dog = noxFrames(pic); }; pic.src = (window.PHOTOS && PHOTOS.nox) || 'photos/nox.webp';
     const art = Object.fromEntries(Object.entries(HILL).map(([n, [w, h, f]]) => { const e = document.createElement('canvas'), x = e.getContext('2d'), z = k * 3; e.width = w * z; e.height = (h + 10) * z; x.scale(z, z); x.translate(w / 2, h); f(x); return [n, { e, w: w * k, h: (h + 10) * k, oy: h * k }]; }));
     const barY = api.box.querySelector('.bar').getBoundingClientRect().bottom + 6, top = barY + 16, TH = Math.ceil(H * .9), snow = document.createElement('canvas'), sg = snow.getContext('2d'); snow.width = W * 2; snow.height = TH * 2; sg.scale(2, 2);
