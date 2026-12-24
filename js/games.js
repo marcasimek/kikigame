@@ -238,7 +238,9 @@ const GAMES = {
 
   /* ----- 30. sladké trojice ----- */
   sweets(box, api) {
-    const C = 7, R8 = 8, N = C * R8, LEN = 90, TIP = 'Tři stejné v řadě nebo ve sloupci zmizí', bar = el('div', 'timebar', '<i></i>'), s = sheet('sweets', C / R8, 230), c = el('canvas'), note = el('p', 'note', TIP); s.append(backdrop(api.photo), c); box.append(bar, s, note);
+    const C = 7, R8 = 8, N = C * R8, LEN = 90, time = el('b', 'left', clock(90)), bar = el('div', 'timebar', '<i></i>'), s = sheet('sweets', C / R8, 230), c = el('canvas'), note = el('p', 'note'); api.box.querySelector('.bar').append(time);
+    const goal = () => { const [ten, top] = api.marks, need = n => `chybí ${result({ unit: 'points' }, n - score)}`; note.textContent = score >= top ? 'Odměna 15 minut' : score >= ten ? `Odměna 10 minut, na 15 ${need(top)}` : `Odměna 5 minut, na 10 ${need(ten)}`; api.stat(`${score} b.`); }; // průběžně ukazuje, o co se hraje
+    s.append(backdrop(api.photo), c); box.append(bar, s, note);
     const Z = s.clientWidth / C, q = Math.min(3, devicePixelRatio || 1), g = c.getContext('2d'), fx = sparks(), texts = []; c.width = s.clientWidth * q; c.height = s.clientHeight * q; g.setTransform(q, 0, 0, q, 0, 0);
     const art = SWEETS.map(f => { const e = document.createElement('canvas'), x = e.getContext('2d'); e.width = e.height = Math.round(Z * q); x.scale(e.width / 52, e.width / 52); x.translate(26, 26); f(x); return e; });
     const tile = () => ({ k: Math.random() * SWEETS.length | 0, x: 0, y: 0, z: 1 }); let b, sel = -1, want = null, anim = null, left = LEN, score = 0, idle = 0, t = 0, over = false, out = 0;
@@ -249,16 +251,16 @@ const GAMES = {
     const run = (len, f, done) => { anim = { t: 0, len, f, done }; };
     const slide = (i, j, done) => { flip(i, j); sel = -1; const A = b[i], B = b[j], dx = (j % C) - (i % C), dy = (j / C | 0) - (i / C | 0); run(.15, p => { const e = 1 - ease(p); A.x = dx * e; A.y = dy * e; B.x = -dx * e; B.y = -dy * e; }, done); };
     const go = (i, j) => { idle = 0; slide(i, j, () => { if (runs().length) solve(1); else { ding(190, .12); slide(i, j, rest); } }); };
-    const rest = () => { if (left <= 0) return end(); if (!moves().length) { note.textContent = 'Žádný tah nezbyl, míchám'; run(.3, p => b.forEach(o => { o.z = 1 - p; }), () => { deal(); run(.3, p => b.forEach(o => { o.z = p; }), () => { note.textContent = TIP; rest(); }); }); return; } if (want) { const w = want; want = null; go(...w); } };
+    const rest = () => { if (left <= 0) return end(); if (!moves().length) { note.textContent = 'Žádný tah nezbyl, míchám'; run(.3, p => b.forEach(o => { o.z = 1 - p; }), () => { deal(); run(.3, p => b.forEach(o => { o.z = p; }), () => { goal(); rest(); }); }); return; } if (want) { const w = want; want = null; go(...w); } };
     const solve = chain => { // zmizení, body, sesypání a případná řetězová reakce
-      const r = runs(); if (!r.length) return rest(); const hit = new Set(r.flat()), add = hit.size * chain + r.reduce((a, x) => a + (x.length > 4 ? 5 : x.length > 3 ? 2 : 0), 0); score += add; api.stat(String(score)); idle = 0;
+      const r = runs(); if (!r.length) return rest(); const hit = new Set(r.flat()), add = hit.size * chain + r.reduce((a, x) => a + (x.length > 4 ? 5 : x.length > 3 ? 2 : 0), 0); score += add; goal(); idle = 0;
       ding(560 + chain * 130, .2); let X = 0, Y = 0; hit.forEach(i => { const x = (i % C + .5) * Z, y = ((i / C | 0) + .5) * Z; X += x; Y += y; fx.burst(x, y, 6, 110, ['#ffd75e', '#fffaf0', '#ff8a70']); }); texts.push({ x: X / hit.size, y: Y / hit.size, s: `+${add}`, life: 1, z: 24 + Math.min(18, add) });
       run(.17, p => hit.forEach(i => { b[i].z = 1 - p; }), () => {
         let deep = 0; for (let x = 0; x < C; x++) { const keep = []; for (let y = R8 - 1; y >= 0; y--) if (!hit.has(y * C + x)) keep.push([b[y * C + x], y]); for (let y = R8 - 1, n = 0, m = 1; y >= 0; y--, n++) { const [o, from] = keep[n] || [tile(), -m++]; o.d = y - from; deep = Math.max(deep, o.d); o.y = -o.d; b[y * C + x] = o; } }
         run(.12 + .05 * deep, p => b.forEach(o => { if (o.d) o.y = Math.min(0, -o.d + deep * p * p * 1.02); }), () => { b.forEach(o => { o.y = 0; o.d = 0; }); solve(chain + 1); });
       });
     };
-    const end = () => { over = true; api.stopClock(); sel = -1; note.textContent = MESSAGE; note.classList.add('big-note'); fanfare(); b.forEach((o, i) => { o.w = (R8 - 1 - (i / C | 0)) * .09 + Math.random() * .25; o.v = 0; }); api.later(() => api.finish(score), 4200); };
+    const end = () => { over = true; api.stopClock(); sel = -1; note.textContent = `Konec, máš ${result({ unit: 'points' }, score)}`; note.classList.add('big-note'); fanfare(); b.forEach((o, i) => { o.w = (R8 - 1 - (i / C | 0)) * .09 + Math.random() * .25; o.v = 0; }); api.later(() => api.finish(score), 4200); };
     const spot = e => { const r = c.getBoundingClientRect(), x = (e.clientX - r.x) / Z | 0, y = (e.clientY - r.y) / Z | 0; return x >= 0 && y >= 0 && x < C && y < R8 ? y * C + x : -1; }; let from = null;
     const ask = (i, j) => { if (over || left <= 0) return; if (anim) want = [i, j]; else go(i, j); };
     c.style.touchAction = 'none'; c.onpointerdown = e => { const i = spot(e); if (i < 0) return; if (sel >= 0 && near(sel, i)) { const a = sel; sel = -1; from = null; return ask(a, i); } from = [i, e.clientX, e.clientY]; try { c.setPointerCapture(e.pointerId); } catch {} };
@@ -270,14 +272,14 @@ const GAMES = {
       if (anim) { const a = anim; a.t += dt; const p = Math.min(1, a.t / a.len); a.f(p); if (p === 1) { anim = null; a.done(); } } else if ((idle += dt) > 5) tip ??= pick(moves()); if (idle < 5) tip = null; // po pěti vteřinách poradí
     };
     const draw = dt => {
-      bar.firstChild.style.transform = `scaleX(${left / LEN})`; g.globalAlpha = 1; g.clearRect(0, 0, C * Z, R8 * Z); g.globalAlpha = 1 - out;
+      bar.firstChild.style.transform = `scaleX(${left / LEN})`; time.textContent = clock(Math.ceil(left)); time.classList.toggle('last', left <= 10); g.globalAlpha = 1; g.clearRect(0, 0, C * Z, R8 * Z); g.globalAlpha = 1 - out;
       for (let i = 0; i < N; i++) { g.fillStyle = (i % C + (i / C | 0)) % 2 ? '#0a6a3b' : '#07592f'; g.fillRect(i % C * Z, (i / C | 0) * Z, Z + .5, Z + .5); } g.globalAlpha = 1;
       if (sel >= 0) { g.strokeStyle = '#ffd75e'; g.lineWidth = 3; g.beginPath(); g.roundRect(sel % C * Z + 2, (sel / C | 0) * Z + 2, Z - 4, Z - 4, 9); g.stroke(); }
       b.forEach((o, i) => { const z = Z * o.z * (sel === i ? 1.08 : 1); g.save(); g.translate((i % C + .5 + o.x) * Z, ((i / C | 0) + .5 + o.y) * Z); if (tip && (tip[0] === i || tip[1] === i)) g.rotate(Math.sin(t * 13) * .17); g.drawImage(art[o.k], -z / 2, -z / 2, z, z); g.restore(); });
       fx.draw(g, dt); g.textAlign = 'center'; g.lineJoin = 'round';
       for (let i = texts.length - 1; i >= 0; i--) { const x = texts[i]; x.life -= dt * 1.2; x.y -= 34 * dt; if (x.life <= 0) { texts.splice(i, 1); continue; } g.globalAlpha = Math.min(1, x.life * 2); g.font = `${x.z}px "Berkshire Swash", serif`; g.lineWidth = 6; g.strokeStyle = '#04331b'; g.strokeText(x.s, x.x, x.y); g.fillStyle = '#ffe08a'; g.fillText(x.s, x.x, x.y); } g.globalAlpha = 1;
     };
-    api.stat('0'); api.onStop(loop(dt => { step(dt); draw(dt); }));
+    goal(); api.onStop(loop(dt => { step(dt); draw(dt); }));
     api.debug = { step, draw, moves, go: ask, busy: () => !!anim, state: () => ({ left, score, over }) };
   },
 

@@ -103,7 +103,7 @@ function play(i) {
   const tick = () => { const n = performance.now(); if (!document.hidden && !over && !paused) t += Math.min(1000, n - last); last = n; };
   const timer = setInterval(() => { tick(); if (day.unit === 'time' && !over) out.textContent = clock(t / 1000); }, 100);
   const api = {
-    photo: photoOf(day), box, stat: s => { out.textContent = s; }, onStop: f => stops.push(f),
+    photo: photoOf(day), box, marks: day.marks, stat: s => { out.textContent = s; }, onStop: f => stops.push(f),
     later: (f, ms) => { const id = setTimeout(f, ms); stops.push(() => clearTimeout(id)); },
     stopClock: () => { tick(); over = true; exit.style.visibility = 'hidden'; }, // čas se zastaví hned, výhra se ukáže až po animaci
     finish(value) {
@@ -119,7 +119,7 @@ function play(i) {
   GAMES[day.run](box.querySelector('.field'), api);
   const go = () => { tick(); paused = false; live = true; };
   const count = () => { // 3, 2, 1: hra zatím stojí
-    tick(); paused = true; box.classList.add('waiting'); const c = el('div', 'count', `<b></b><p>${day.tip}</p>`); box.append(c);
+    tick(); paused = true; box.classList.add('waiting'); const c = el('div', `count on-${day.run}`, `<b></b><p>${day.tip}</p>`); box.append(c);
     const next = n => { if (!n) { c.remove(); box.classList.remove('waiting'); ding(990, .3); return go(); } c.firstChild.textContent = n; if (!calm) c.firstChild.animate({ transform: ['scale(1.7)', 'scale(1)'], opacity: [0, 1] }, { duration: 260, easing: 'ease-out' }); ding(520, .14); beat = setTimeout(next, 700, n - 1); }; next(3);
   };
   if (counted) count();
