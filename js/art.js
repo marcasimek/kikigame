@@ -11,7 +11,7 @@ const TAU = Math.PI * 2, clamp = v => Math.max(0, Math.min(1, v));
 let seed = 24; // stálé semínko: kresba vypadá pokaždé stejně
 const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const R = (a, b) => a + rnd() * (b - a);
-let u, ox, oy, dpr;
+let u, ox, oy, dpr, viewWidth, viewHeight;
 
 /* ---------- vánoční číslice: jeden tah šikmým perem ---------- */
 const DIGIT = {
@@ -49,9 +49,9 @@ const tierPath = ([y, w, h], dy = 0) => {
 };
 function paintTree() {
   const c = $('tree'), g = c.getContext('2d');
-  c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+  c.width = viewWidth * dpr; c.height = viewHeight * dpr;
   g.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, oy * dpr);
-  const L = -ox / u, T = -oy / u, W = innerWidth / u, H = innerHeight / u;
+  const L = -ox / u, T = -oy / u, W = viewWidth / u, H = viewHeight / u;
   seed = 24;
   const grain = (n, color, prob, size = [.5, 1.15]) => {
     g.fillStyle = color;
@@ -195,7 +195,8 @@ function frame(ms) {
   const t = ms / 1000, c = $('dust'), g = c.getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height);
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  for (const s of SNOW) { g.globalAlpha = s.a; drawFlake(g, s.x * innerWidth + Math.sin(t * (.35 + s.z * .15) + s.ph) * s.sway, (s.y * (innerHeight + 40) + t * s.v) % (innerHeight + 40) - 20, s.r); }
+  const h = viewHeight + 40;
+  for (const s of SNOW) { g.globalAlpha = s.a; drawFlake(g, s.x * viewWidth + Math.sin(t * (.35 + s.z * .15) + s.ph) * s.sway, (s.y * h + t * s.v) % h - 20, s.r); }
   g.setTransform(u * dpr, 0, 0, u * dpr, ox * dpr, oy * dpr);
   g.fillStyle = '#ffd968';
   for (const s of GLINT) {
@@ -395,7 +396,7 @@ function rocket(g, k, n) {
   number(g, n, 36, 50.4, n > 9 ? 19 : 22, '#04331b');
 }
 function nightSky(c) { // hvězdy, měsíc a zasněžená krajina pod ohňostrojem
-  const W = innerWidth, H = innerHeight, b = document.createElement('canvas'), g = b.getContext('2d'); b.width = c.width; b.height = c.height; g.scale(c.width / W, c.width / W);
+  const W = viewWidth, H = viewHeight, b = document.createElement('canvas'), g = b.getContext('2d'); b.width = c.width; b.height = c.height; g.scale(c.width / W, c.width / W);
   const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#04122b'); sky.addColorStop(.6, '#0b3350'); sky.addColorStop(1, '#0f5a55'); g.fillStyle = sky; g.fillRect(0, 0, W, H);
   for (let i = 0; i < 110; i++) { g.fillStyle = Math.random() < .3 ? '#ffe08a' : '#fff'; g.globalAlpha = .35 + Math.random() * .6; g.beginPath(); g.arc(Math.random() * W, Math.random() * H * .8, .5 + Math.random() * 1.1, 0, TAU); g.fill(); }
   g.globalAlpha = 1;
@@ -452,14 +453,14 @@ function decorate(c) {
 }
 
 /* ---------- částice: sníh, ohňostroj, zlaté konfety ---------- */
-function fit(c) { const g = c.getContext('2d'), k = Math.min(2, devicePixelRatio || 1); c.width = innerWidth * k; c.height = innerHeight * k; g.setTransform(k, 0, 0, k, 0, 0); return g; }
+function fit(c) { const g = c.getContext('2d'), k = Math.min(2, devicePixelRatio || 1); c.width = viewWidth * k; c.height = viewHeight * k; g.setTransform(k, 0, 0, k, 0, 0); return g; }
 let paused = false; // odpočet nebo otázka před odchodem: kreslí se dál, ale čas ve hře stojí
 function loop(f) { let id, last = performance.now(), on = true; const go = n => { if (!on) return; const dt = Math.max(0, Math.min(.05, (n - last) / 1000)); last = n; f(paused ? 0 : dt, n / 1000); id = requestAnimationFrame(go); }; id = requestAnimationFrame(go); return () => { on = false; cancelAnimationFrame(id); }; }
 function snowfall(c) {
-  const g = fit(c), p = Array.from({ length: 70 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1.4 + Math.pow(Math.random(), 2) * 5, v: 20 + Math.random() * 42, a: Math.random() * TAU }));
+  const g = fit(c), p = Array.from({ length: 70 }, () => ({ x: Math.random() * viewWidth, y: Math.random() * viewHeight, r: 1.4 + Math.pow(Math.random(), 2) * 5, v: 20 + Math.random() * 42, a: Math.random() * TAU }));
   return loop((dt, t) => {
-    g.clearRect(0, 0, innerWidth, innerHeight);
-    for (const s of p) { s.y += (s.v + s.r * 5) * dt; if (s.y > innerHeight + 12) s.y = -12; g.globalAlpha = s.r > 4 ? .55 : .85; drawFlake(g, s.x + Math.sin(t + s.a) * 12, s.y, s.r); }
+    g.clearRect(0, 0, viewWidth, viewHeight);
+    for (const s of p) { s.y += (s.v + s.r * 5) * dt; if (s.y > viewHeight + 12) s.y = -12; g.globalAlpha = s.r > 4 ? .55 : .85; drawFlake(g, s.x + Math.sin(t + s.a) * 12, s.y, s.r); }
   });
 }
 function sparks() {
