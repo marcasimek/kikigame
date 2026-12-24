@@ -55,16 +55,16 @@ const GAMES = {
           const add = o.kind === 'coal' ? -2 : o.kind === 'gold' ? 3 : 1;
           score = Math.max(0, score + add); api.stat(String(score)); squash = 1;
           texts.push({ x: add > 0 ? o.x : x + (x > W / 2 ? -92 : 92) * k, y: rim - (add > 0 ? 14 : 40 * k), s: add > 0 ? `+${add}` : '−2', c: add > 0 ? '#0b7d34' : '#cf120c', life: 1 });
-          ding(add < 0 ? 170 : add === 3 ? 1175 : 700 + Math.random() * 180, .18);
+          if (add < 0) Sound.knock(); else Sound.jingle(add);
           sink.push({ img: o.img, x: (o.x - x) / k, y: -6, life: 1 }); if (add > 0) fx.burst(o.x, rim, add === 3 ? 26 : 9, 130);
           items.splice(i, 1);
-        } else if (y0 < rim + 6 && o.y >= rim - 6 && !o.vx && Math.abs(o.x - x) < 84 * k) { o.vx = Math.sign(o.x - x) * 150; ding(240, .08, .05); // jen škrtl o okraj: odskočí stranou
+        } else if (y0 < rim + 6 && o.y >= rim - 6 && !o.vx && Math.abs(o.x - x) < 84 * k) { o.vx = Math.sign(o.x - x) * 150; Sound.knock(.25); // jen škrtl o okraj: odskočí stranou
         } else if (o.y > ground - 14 * k) { o.vx = 0; o.gone = (o.gone || 0) + dt; o.v = 0; if (o.gone > .5) items.splice(i, 1); }
       }
       if (t >= LEN && !items.length && !present) { present = { y: -90, v: 0, open: 0, wait: 0 }; api.stopClock(); }
       if (present) { // poslední velký dárek dopadne a otevře se
         const s = 2.2 * k, floor = ground - 26 * s;
-        if (!present.landed) { present.v += 900 * dt; present.y += present.v * dt; if (present.y >= floor) { present.y = floor; if (present.v > 160) { present.v *= -.38; ding(150, .15, .14); } else present.landed = true; } }
+        if (!present.landed) { present.v += 900 * dt; present.y += present.v * dt; if (present.y >= floor) { present.y = floor; if (present.v > 160) { present.v *= -.38; Sound.knock(.8); } else present.landed = true; } }
         else { present.wait += dt; if (present.wait > .7) { if (!present.open) { fx.burst(W * .58, floor - 30, 150, 520, ['#ffd75e', '#fff3c0']); fanfare(); } present.open += dt; } if (present.open > 1.1 && !ended) { ended = true; api.finish(score); } }
       }
     };
@@ -115,7 +115,7 @@ const GAMES = {
     let sel = null, drag = null, done = false;
     const swap = (a, b) => {
       [at[a], at[b]] = [at[b], at[a]]; settle();
-      ding(at[a] === a || at[b] === b ? 880 : 440, .15);
+      if (at[a] === a || at[b] === b) Sound.jingle(); else ding(440);
       if (at.every((v, i) => v === i)) { done = true; api.stopClock(); api.later(() => api.finish(), 900); }
     };
     const slot = e => { const r = s.getBoundingClientRect(), x = Math.floor((e.clientX - r.x) / r.width * C), y = Math.floor((e.clientY - r.y) / r.height * R); return x < 0 || x >= C || y < 0 || y >= R ? -1 : y * C + x; };
@@ -148,7 +148,7 @@ const GAMES = {
     const cells = b.map((v, i) => { const e = el('button', `${given[i] ? 'given ' : ''}${i % 6 === 2 ? 'r ' : ''}${(i / 6 | 0) % 2 && i < 30 ? 'b' : ''}`); e.setAttribute('aria-label', `Řada ${(i / 6 | 0) + 1}, sloupec ${i % 6 + 1}`); e.onclick = () => { if (given[i] || done) return; cur = i; paint(); }; grid.append(e); return e; });
     const paint = () => cells.forEach((e, i) => { e.innerHTML = b[i] < 0 ? '' : ICON[names[b[i]]]; e.classList.toggle('pick', i === cur); e.classList.toggle('bad', b[i] >= 0 && !given[i] && !ok(b, i, b[i])); });
     const set = v => {
-      if (cur < 0 || done) return; b[cur] = b[cur] === v ? -1 : v; ding(b[cur] >= 0 && !ok(b, cur, v) ? 200 : 620, .12); paint();
+      if (cur < 0 || done) return; b[cur] = b[cur] === v ? -1 : v; if (b[cur] >= 0 && !ok(b, cur, v)) Sound.knock(.4); else ding(620); paint();
       if (b.every((v, i) => v >= 0 && ok(b, i, v))) { // celé vyřešené: políčka se rozletí a pod nimi je fotka
         done = true; cur = -1; paint(); api.stopClock(); shuffle([...cells]).forEach((e, i) => api.later(() => e.classList.add('gone'), 300 + i * 45)); api.later(() => api.finish(), 3300);
       }
@@ -172,7 +172,7 @@ const GAMES = {
         if (up.includes(e) || e.classList.contains('gone')) return; if (up.length === 2) down();
         e.classList.add('up'); up.push(e); ding(560, .1);
         if (up.length < 2) return;
-        if (up[0].dataset.name === name) { const two = up; up = []; pairs++; ding(990, .3); api.later(() => two.forEach(c => c.classList.add('gone')), 300); if (pairs === 10) { api.stopClock(); api.later(() => api.finish(), 2300); } }
+        if (up[0].dataset.name === name) { const two = up; up = []; pairs++; Sound.jingle(2); api.later(() => two.forEach(c => c.classList.add('gone')), 300); if (pairs === 10) { api.stopClock(); api.later(() => api.finish(), 2300); } }
         else timer = setTimeout(down, 850);
       };
       grid.append(e); return e;
@@ -190,7 +190,7 @@ const GAMES = {
     const blur = () => { img.style.filter = `blur(${18 * (1 - hit / word.length)}px)`; img.style.transform = `scale(${1 + .12 * (1 - hit / word.length)})`; }; // odhalená fotka je vidět celá
     const guess = (l, b) => {
       if (over || b.className) return; const n = word.filter(x => x === l).length;
-      b.className = n ? 'yes' : 'no'; ding(n ? 880 : 170, .2);
+      b.className = n ? 'yes' : 'no'; if (n) Sound.jingle(); else Sound.knock();
       if (n) { word.forEach((x, i) => { if (x === l) slots.children[i].textContent = l; }); hit += n; blur(); } else { bulbs.children[LIVES - ++miss].className = 'off'; api.stat(String(miss)); }
       if (hit === word.length || miss === LIVES) { over = true; api.stopClock(); word.forEach((x, i) => { if (!slots.children[i].textContent) { slots.children[i].textContent = x; slots.children[i].className = 'miss'; } }); hit = word.length; blur(); api.later(() => api.finish(miss), 2200); }
     };
@@ -228,7 +228,7 @@ const GAMES = {
       if (!bad.size && !sg.includes(true) && b.every(v => v >= 0)) { // vyřešeno: políčka se rozletí a pod nimi je fotka
         done = true; api.stopClock(); fanfare(); tags.forEach(e => e.remove()); shuffle([...cells]).forEach((e, i) => api.later(() => e.classList.add('gone'), 500 + i * 45)); api.later(() => api.finish(), 3500); return;
       }
-      timer = setTimeout(() => { cells.forEach((e, i) => e.classList.toggle('bad', bad.has(i))); tags.forEach((e, i) => e.classList.toggle('bad', sg[i])); if (bad.size || sg.includes(true)) ding(200, .12, .05); }, 700); // chvíli počká, ať jde figurka v klidu přepnout
+      timer = setTimeout(() => { cells.forEach((e, i) => e.classList.toggle('bad', bad.has(i))); tags.forEach((e, i) => e.classList.toggle('bad', sg[i])); if (bad.size || sg.includes(true)) Sound.knock(.25); }, 700); // chvíli počká, ať jde figurka v klidu přepnout
     };
     api.onStop(() => clearTimeout(timer));
     const help = el('div', 'rules', '<p><i class="bite"></i><i class="bite"></i><i class="bite"></i> + <i class="poop"></i><i class="poop"></i><i class="poop"></i> v řadě i sloupci</p><p>Nejvýš dva stejní vedle sebe</p><p><b>=</b> stejní <b>×</b> různí</p>'); help.style.setProperty('--nox', `url("${src}")`);
@@ -250,11 +250,11 @@ const GAMES = {
     const deal = () => { do b = Array.from({ length: N }, tile); while (runs().length || !moves().length); }; deal();
     const run = (len, f, done) => { anim = { t: 0, len, f, done }; };
     const slide = (i, j, done) => { flip(i, j); sel = -1; const A = b[i], B = b[j], dx = (j % C) - (i % C), dy = (j / C | 0) - (i / C | 0); run(.15, p => { const e = 1 - ease(p); A.x = dx * e; A.y = dy * e; B.x = -dx * e; B.y = -dy * e; }, done); };
-    const go = (i, j) => { idle = 0; slide(i, j, () => { if (runs().length) solve(1); else { ding(190, .12); slide(i, j, rest); } }); };
+    const go = (i, j) => { idle = 0; slide(i, j, () => { if (runs().length) solve(1); else { Sound.knock(.4); slide(i, j, rest); } }); };
     const rest = () => { if (left <= 0) return end(); if (!moves().length) { note.textContent = 'Žádný tah nezbyl, míchám'; run(.3, p => b.forEach(o => { o.z = 1 - p; }), () => { deal(); run(.3, p => b.forEach(o => { o.z = p; }), () => { goal(); rest(); }); }); return; } if (want) { const w = want; want = null; go(...w); } };
     const solve = chain => { // zmizení, body, sesypání a případná řetězová reakce
       const r = runs(); if (!r.length) return rest(); const hit = new Set(r.flat()), add = hit.size * chain + r.reduce((a, x) => a + (x.length > 4 ? 5 : x.length > 3 ? 2 : 0), 0); score += add; goal(); idle = 0;
-      ding(560 + chain * 130, .2); let X = 0, Y = 0; hit.forEach(i => { const x = (i % C + .5) * Z, y = ((i / C | 0) + .5) * Z; X += x; Y += y; fx.burst(x, y, 6, 110, ['#ffd75e', '#fffaf0', '#ff8a70']); }); texts.push({ x: X / hit.size, y: Y / hit.size, s: `+${add}`, life: 1, z: 24 + Math.min(18, add) });
+      ding(560 + chain * 130, .2, .1); Sound.jingle(Math.min(2, chain)); let X = 0, Y = 0; hit.forEach(i => { const x = (i % C + .5) * Z, y = ((i / C | 0) + .5) * Z; X += x; Y += y; fx.burst(x, y, 6, 110, ['#ffd75e', '#fffaf0', '#ff8a70']); }); texts.push({ x: X / hit.size, y: Y / hit.size, s: `+${add}`, life: 1, z: 24 + Math.min(18, add) });
       run(.17, p => hit.forEach(i => { b[i].z = 1 - p; }), () => {
         let deep = 0; for (let x = 0; x < C; x++) { const keep = []; for (let y = R8 - 1; y >= 0; y--) if (!hit.has(y * C + x)) keep.push([b[y * C + x], y]); for (let y = R8 - 1, n = 0, m = 1; y >= 0; y--, n++) { const [o, from] = keep[n] || [tile(), -m++]; o.d = y - from; deep = Math.max(deep, o.d); o.y = -o.d; b[y * C + x] = o; } }
         run(.12 + .05 * deep, p => b.forEach(o => { if (o.d) o.y = Math.min(0, -o.d + deep * p * p * 1.02); }), () => { b.forEach(o => { o.y = 0; o.d = 0; }); solve(chain + 1); });
@@ -287,18 +287,19 @@ const GAMES = {
   rockets(box, api) {
     const c = el('canvas', 'cover'), pad = el('div', 'pad'), fx = sparks(), g = fit(c), sky = nightSky(c); box.append(c, pad);
     api.onStop(loop(dt => { g.drawImage(sky, 0, 0, innerWidth, innerHeight); fx.draw(g, dt); }));
+    const TUNE = Sound.SONGS.rolnicky.notes.filter(o => o.at >= 64).slice(0, 25).map(o => o.midi); // každá raketa zahraje další tón refrénu Rolniček
     let next = 1;
-    const boom = (x, y, col, big = 1) => { fx.burst(x, y, 70 * big, 270 * big, [col]); fx.burst(x, y, 30 * big, 130 * big, ['#fff3c0', '#ffd75e']); };
+    const boom = (x, y, col, big = 1) => { Sound.boom(.5 * big); fx.burst(x, y, 70 * big, 270 * big, [col]); fx.burst(x, y, 30 * big, 130 * big, ['#fff3c0', '#ffd75e']); };
     const all = shuffle([...Array(25).keys()].map(i => i + 1)).map((n, i) => {
       const b = el('button', '', '<i></i>'), art = document.createElement('canvas'), a = art.getContext('2d'), k = (i + (i / 5 | 0) * 2) % 5; // barvy se v řadách střídají
       art.width = 216; art.height = 336; a.scale(3, 3); rocket(a, k, n); b.append(art); b.setAttribute('aria-label', `Raketa ${n}`);
       b.onclick = () => {
-        if (n !== next) { b.classList.remove('bad'); b.getBoundingClientRect(); b.classList.add('bad'); return ding(170, .15); }
-        next++; b.classList.add('fly'); b.disabled = true; ding(420 + n * 24, .15);
+        if (n !== next) { b.classList.remove('bad'); b.getBoundingClientRect(); b.classList.add('bad'); return Sound.knock(); }
+        next++; b.classList.add('fly'); b.disabled = true; Sound.play(TUNE[n - 1]); Sound.play(TUNE[n - 1] - 12, 0, .15); if (n === 25) Sound.play(79, .3);
         const r = b.getBoundingClientRect(), x = r.x + r.width / 2;
         for (let q = 1; q < 11; q++) api.later(() => { const t = art.getBoundingClientRect(); if (t.bottom > 0) fx.burst(t.x + t.width / 2, t.bottom, 5, 70, ['#ffd75e', '#ff9a3c', '#fff3c0']); }, 60 + q * 55); // jiskry za raketou
         api.later(() => boom(x, innerHeight * (.1 + Math.random() * .24), ROCKET[k][k === 2 ? 0 : 2]), 620);
-        if (next > 25) { api.stopClock(); for (let q = 0; q < 14; q++) api.later(() => { boom(innerWidth * (.12 + Math.random() * .76), innerHeight * (.12 + Math.random() * .5), pick(ROCKET)[2], 1.25); ding(300 + Math.random() * 500, .3); }, 800 + q * 200); api.later(() => api.finish(), 4500); }
+        if (next > 25) { api.stopClock(); for (let q = 0; q < 14; q++) api.later(() => { boom(innerWidth * (.12 + Math.random() * .76), innerHeight * (.12 + Math.random() * .5), pick(ROCKET)[2], 1.25); }, 800 + q * 200); api.later(() => api.finish(), 4500); }
       };
       pad.append(b); return [n, b];
     });
@@ -332,8 +333,8 @@ const GAMES = {
       for (let i = items.length - 1; i >= 0; i--) {
         const o = items[i], y0 = o.y; o.y -= d; if (o.fall) o.fall = Math.min(1, o.fall + dt * 3.2); if (o.y < 0) { items.splice(i, 1); continue; } if (o.deco || o.fall) continue;
         const cross = y0 > ny - 8 * k && o.y <= ny + 8 * k, dx = Math.abs(o.x - x);
-        if (!o.r) { if (y0 > ny - 34 * k && o.y <= ny + 14 * k && dx < 50 * k) { const n = o.n === 'gold' ? 3 : 1; score += n; api.stat(String(score)); ding(n > 1 ? 1175 : 780 + Math.random() * 120, .18); fx.burst(o.x, o.y - 16 * k, n > 1 ? 24 : 9, 140, ['#ffd75e', '#ffb02e']); texts.push({ x: o.x, y: o.y - 60 * k, s: `+${n}`, c: '#0b7d34', life: 1 }); items.splice(i, 1); } }
-        else if (cross && !safe && dx < (30 + o.r) * k) { o.fall = .01; o.to = Math.sign(o.x - x) || 1; score = Math.max(0, score - 3); api.stat(String(score)); slow = .25; safe = 1.2; bump = 1; ding(130, .3, .16); fx.burst(o.x, o.y - 24 * k, 46, 230, ['#8fe0c6', '#ffffff']); texts.push({ x: x + (x > W / 2 ? -100 : 100) * k, y: ny - 70 * k, s: '−3', c: '#cf120c', life: 1 }); }
+        if (!o.r) { if (y0 > ny - 34 * k && o.y <= ny + 14 * k && dx < 50 * k) { const n = o.n === 'gold' ? 3 : 1; score += n; api.stat(String(score)); Sound.jingle(n); fx.burst(o.x, o.y - 16 * k, n > 1 ? 24 : 9, 140, ['#ffd75e', '#ffb02e']); texts.push({ x: o.x, y: o.y - 60 * k, s: `+${n}`, c: '#0b7d34', life: 1 }); items.splice(i, 1); } }
+        else if (cross && !safe && dx < (30 + o.r) * k) { o.fall = .01; o.to = Math.sign(o.x - x) || 1; score = Math.max(0, score - 3); api.stat(String(score)); slow = .25; safe = 1.2; bump = 1; Sound.knock(.9); fx.burst(o.x, o.y - 24 * k, 46, 230, ['#8fe0c6', '#ffffff']); texts.push({ x: x + (x > W / 2 ? -100 : 100) * k, y: ny - 70 * k, s: '−3', c: '#cf120c', life: 1 }); }
       }
       if (gate) { gate.y -= d; if (gate.y <= ny && !gate.done) { gate.done = .01; api.stopClock(); fanfare(); for (let i = 0; i < 5; i++) api.later(() => fx.burst(W * (.15 + Math.random() * .7), H * (.2 + Math.random() * .35), 60, 330), i * 170); } if (gate.done && (gate.done += dt) > 1.9 && !ended) { ended = true; api.finish(score); } }
     };

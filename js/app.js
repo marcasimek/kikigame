@@ -24,19 +24,13 @@ const photoOf = day => (window.PHOTOS && PHOTOS[day.photo]) || `photos/${day.pho
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 
 /* ---------- zvuky ---------- */
-let audio;
-const wake = () => { if (audio && audio.state !== 'running') audio.resume().catch(() => {}); }; // iOS zvuk po hovoru nebo přepnutí aplikace pozastaví
-addEventListener('pointerdown', wake, true);
-function ding(f = 880, len = .25, vol = .08) {
-  try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    wake();
-    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
-    o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
-    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
-  } catch {}
-}
-const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => ding(f, .5), i * 130));
+const ding = (f = 880, len, vol) => Sound.note(f, vol); // tón hrací skříňky naladěný do právě hrané koledy
+const fanfare = () => Sound.jingle(3);
+const soundButton = () => { // zapne nebo vypne hudbu i zvuky, telefon si to pamatuje
+  const b = el('button', 'snd'), paint = () => { b.classList.toggle('off', !Sound.on); b.setAttribute('aria-label', Sound.on ? 'Vypnout zvuk' : 'Zapnout zvuk'); };
+  b.innerHTML = '<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19V6l12-2.500V16.500"/><circle cx="6" cy="19" r="3" fill="currentColor"/><circle cx="18" cy="16.500" r="3" fill="currentColor"/><path class="slash" d="M3 3l20 20"/></svg>';
+  b.onclick = () => { Sound.toggle(); paint(); }; paint(); return b;
+};
 
 /* ---------- stromek ---------- */
 const nodes = DAYS.map((_, i) => {
@@ -75,9 +69,10 @@ function show(node, green) {
   leave?.(); leave = back = null;
   $('screen').className = green ? 'green' : '';
   $('screen').replaceChildren(node);
+  (node.querySelector('.bar') || node).append(soundButton());
 }
 function closeScreen() {
-  const s = $('screen'), end = () => { leave?.(); leave = back = null; s.close(); s.replaceChildren(); refresh(); };
+  const s = $('screen'), end = () => { leave?.(); leave = back = null; s.close(); s.replaceChildren(); refresh(); Sound.scene('menu', .5); };
   if (calm) return end();
   const a = s.animate({ clipPath: [`circle(150% at ${from})`, `circle(0 at ${from})`] }, { duration: 420, easing: 'cubic-bezier(.5,0,.3,1)', fill: 'forwards' });
   setTimeout(() => { end(); a.cancel(); }, 430);
@@ -117,11 +112,12 @@ function play(i) {
   leave = () => { clearInterval(timer); clearTimeout(beat); paused = false; stops.forEach(f => f()); };
   api.stat(day.unit === 'time' ? '0:00' : '');
   GAMES[day.run](box.querySelector('.field'), api);
-  const go = () => { tick(); paused = false; live = true; };
+  const go = () => { tick(); paused = false; live = true; Sound.scene(day.run === 'rockets' ? null : day.run); }; // rakety si Rolničky zahrají samy
   const count = () => { // 3, 2, 1: hra zatím stojí
-    tick(); paused = true; box.classList.add('waiting'); const c = el('div', `count on-${day.run}`, `<b></b><p>${day.tip}</p>`); box.append(c);
-    const next = n => { if (!n) { c.remove(); box.classList.remove('waiting'); ding(990, .3); return go(); } c.firstChild.textContent = n; if (!calm) c.firstChild.animate({ transform: ['scale(1.7)', 'scale(1)'], opacity: [0, 1] }, { duration: 260, easing: 'ease-out' }); ding(520, .14); beat = setTimeout(next, 700, n - 1); }; next(3);
+    tick(); paused = true; Sound.scene(null); box.classList.add('waiting'); const c = el('div', `count on-${day.run}`, `<b></b><p>${day.tip}</p>`); box.append(c);
+    const next = n => { if (!n) { c.remove(); box.classList.remove('waiting'); Sound.play(84); return go(); } c.firstChild.textContent = n; if (!calm) c.firstChild.animate({ transform: ['scale(1.7)', 'scale(1)'], opacity: [0, 1] }, { duration: 260, easing: 'ease-out' }); Sound.play(79, 0, .4); beat = setTimeout(next, 700, n - 1); }; next(3);
   };
+  if (!day.start) go();
   if (counted) count();
   else if (day.start) { // zadání je zakryté, klepnutím se odkryje a rozběhne se čas
     paused = true; const c = el('button', 'cloak', '<span>Klepni a začni</span>'); c.onclick = () => { c.remove(); ding(660); go(); }; box.querySelector('.sheet').append(c);
@@ -154,7 +150,7 @@ function showWin(i, fresh) {
   decorate(box.querySelector('.frame canvas'));
   if (!calm) leave = snowfall(box.querySelector('#snow'));
   if (fresh) {
-    fanfare();
+    if (r.v === null) Sound.scene('menu'); else { Sound.scene(null); Sound.win(); Sound.scene(day.run === 'rockets' ? 'silvestr' : 'menu', 4); } // znělka jen za dohranou hru
     if (!calm) box.querySelector('.frame').animate({ transform: ['scale(.1) rotate(-25deg)', 'scale(1.06) rotate(2deg)', 'rotate(-1.5deg)'], opacity: [0, 1, 1] }, { duration: 900, easing: 'cubic-bezier(.2,.8,.3,1)' });
   }
 }
@@ -181,3 +177,4 @@ addEventListener('resize', () => { if (innerWidth !== wide || !$('screen').open)
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('screen').open) refresh(); }); // o půlnoci se otevře další den
 if (!calm) requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+Sound.scene('menu');
